@@ -12,7 +12,7 @@ Drop one code fence into a note and today fans out into eleven todays. Click any
 
 ## Layouts
 
-Version 0.3 adds four layouts beside the original. Existing installs keep the original look, now named **Legacy**, until you choose another under **Settings → Appearance → Layout**. The ◔ button on the date card steps through the newer layouts, and a block can pin its own with `layout:`.
+Version 1.0 adds four layouts beside the original. Existing installs keep the original look, now named **Legacy**, until you choose another under **Settings → Appearance → Layout**. The ◔ button on the date card steps through the newer layouts, and a block can pin its own with `layout:`.
 
 | Layout | What it shows |
 |---|---|
@@ -195,7 +195,7 @@ Planet and node positions come from Meeus lunar theory and JPL's approximate Kep
 
 The plugin carries two lists, shown together by default:
 
-- **Traditional observances**, new in 0.3: the feasts each calendar's own tradition keeps, each keyed to that calendar's own month and day. About 110 a year across nine calendars.
+- **Traditional observances**, new in 1.0: the feasts each calendar's own tradition keeps, each keyed to that calendar's own month and day. About 110 a year across nine calendars.
 - **The original list**: the playful one the plugin has always carried, mostly after Robert Anton Wilson.
 
 | Calendar | Traditional observances |
