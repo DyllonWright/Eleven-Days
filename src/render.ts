@@ -112,7 +112,7 @@ function parseArgs(source: string): BlockArgs {
 		collapsed: raw["collapsed"] === undefined ? undefined : flag(raw["collapsed"], true),
 		compact: raw["compact"] === undefined ? undefined : flag(raw["compact"], true),
 		feasts: raw["feasts"] === undefined ? undefined : flag(raw["feasts"], true),
-		feastsAt: /^(below|above)$/i.test((raw["feasts"] ?? "").trim()) ? ((raw["feasts"] as string).trim().toLowerCase() as "below" | "above") : undefined,
+		feastsAt: /^(below|above)$/i.test((raw["feasts"] ?? "").trim()) ? (raw["feasts"].trim().toLowerCase() as "below" | "above") : undefined,
 		style: raw["style"],
 		color: raw["color"]
 	};
@@ -1232,7 +1232,7 @@ export class CalendarBlock extends MarkdownRenderChild {
 			const t = ev.target as Node;
 			if (panel.contains(t) || btn.contains(t)) return;
 			// Controls that drive this panel from elsewhere in the block.
-			if (t instanceof Element && t.closest(".ed-year-open, .ed-detail-action, .ed-feast-item")) return;
+			if (t.instanceOf(Element) && t.closest(".ed-year-open, .ed-detail-action, .ed-feast-item")) return;
 			close();
 		});
 		this.registerDomEvent(activeDocument, "keydown", (ev: KeyboardEvent) => {
