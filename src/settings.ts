@@ -4,6 +4,8 @@ import type { CalendarKey, HolidayMap } from "./engine";
 import { ALL_CALENDARS, CALENDAR_INFO, ColorStyle, EMOJIS } from "./calendars";
 import { DEFAULT_PERSONAL_EMOJI, emojiKey } from "./holidays";
 import { detectDailyConfig, detectWeeklyConfig } from "./nav";
+import { LAYOUTS, LAYOUT_NAMES } from "./layouts";
+import type { Layout } from "./layouts";
 
 export interface ElevenDaysSettings {
 	/** Master toggle for the prev/next daily-note arrows. */
@@ -47,11 +49,38 @@ export interface ElevenDaysSettings {
 	holidays: HolidayMap;
 	/** Emoji per personal holiday, keyed "MM-DD|label". Never seen by the engine. */
 	holidayEmoji: Record<string, string>;
+	/** Master switch: off hides every holiday everywhere. Nothing gets deleted;
+	 *  personal events stay stored and return when it flips back on. */
+	holidaysEnabled: boolean;
+	/** Show the user's own events (when the master switch allows). */
+	personalHolidaysEnabled: boolean;
+	/** Knobs on the dial at the equinoxes and solstices. "two" keeps the
+	 *  equinoxes only: a light half and a dark half. */
+	seasons: "four" | "two" | "off";
+	/** Tighter spacing and a smaller dial, for a block that must stay short. */
+	compact: boolean;
+	/** How a block loads on a phone: as on the computer, compact, or folded
+	 *  down to the date header with a tap to open the rest. */
+	phone: "same" | "compact" | "collapsed";
+	/** Show the Today / Next strip and the dial's holiday dots. Off keeps the
+	 *  holidays themselves (year view, row marks) but clears them off the face. */
+	feastStripEnabled: boolean;
+	/** Where the Today / Next strip sits: under the calendars or over them. */
+	feastStripPosition: "below" | "above";
+	/** Background colour per pop-out panel, as #rrggbb. Empty = the default:
+	 *  legacy keeps its original tint, the newer layouts follow the theme. */
+	panelColors: { moon: string; sky: string; wheel: string };
+	/** Per-calendar switches for built-in holidays. A missing key counts as on,
+	 *  so a calendar added later shows its holidays without a migration. */
+	holidayCalendars: Partial<Record<CalendarKey, boolean>>;
 	/** Card tinting: per-system spectrum, mono palette, warm/cool rows, or a
 	 * planetary seven-day rotation. */
 	colorStyle: ColorStyle;
 	/** Base color for the mono style (hex). */
 	accentColor: string;
+	/** How the companion calendars get drawn. "legacy" keeps the original
+	 *  cards exactly as they shipped through 0.2. */
+	layout: Layout;
 	firstRunDone: boolean;
 }
 
@@ -73,8 +102,18 @@ export const DEFAULT_SETTINGS: ElevenDaysSettings = {
 	featuredCalendar: "gregorian",
 	holidays: {},
 	holidayEmoji: {},
+	holidaysEnabled: true,
+	personalHolidaysEnabled: true,
+	holidayCalendars: {},
+	panelColors: { moon: "", sky: "", wheel: "" },
+	compact: false,
+	phone: "compact",
+	seasons: "four",
+	feastStripEnabled: true,
+	feastStripPosition: "below",
 	colorStyle: "spectrum",
 	accentColor: "#8b7cf6",
+	layout: "legacy",
 	firstRunDone: false
 };
 
@@ -436,6 +475,18 @@ export class ElevenDaysSettingTab extends PluginSettingTab {
 		new Setting(containerEl).setName("Appearance").setHeading();
 
 		new Setting(containerEl)
+			.setName("Layout")
+			.setDesc("How the other ten calendars appear under the featured one. Legacy keeps the original cards untouched. Pin one per block with `layout: dial`.")
+			.addDropdown((d) => {
+				for (const key of LAYOUTS) d.addOption(key, LAYOUT_NAMES[key]);
+				d.setValue(s.layout).onChange(async (v) => {
+					s.layout = v as Layout;
+					await this.plugin.saveSettings();
+					this.plugin.refreshBlocks();
+				});
+			});
+
+		new Setting(containerEl)
 			.setName("Color style")
 			.setDesc(
 				"Spectrum tints each system its own hue. Mono builds a soft palette around one color you pick. " +
@@ -463,6 +514,130 @@ export class ElevenDaysSettingTab extends PluginSettingTab {
 					await this.plugin.saveSettings();
 				})
 			);
+
+		new Setting(containerEl)
+			.setName("Compact")
+			.setDesc("Tighter spacing and a smaller dial, so the block stays short at the top of a note. Applies to the newer layouts; per block with `compact: true`.")
+			.addToggle((t) => t.setValue(s.compact).onChange(async (v) => {
+				s.compact = v;
+				await this.plugin.saveSettings();
+				this.plugin.refreshBlocks();
+			}));
+
+		new Setting(containerEl)
+			.setName("On phones")
+			.setDesc("How the block loads on a phone. Header only shows just the date card, with a tap to open the calendars.")
+			.addDropdown((d) => d
+				.addOption("compact", "Compact")
+				.addOption("collapsed", "Header only, tap to open")
+				.addOption("same", "Same as on the computer")
+				.setValue(s.phone)
+				.onChange(async (v) => {
+					s.phone = v === "collapsed" || v === "same" ? v : "compact";
+					await this.plugin.saveSettings();
+					this.plugin.refreshBlocks();
+				}));
+
+		new Setting(containerEl)
+			.setName("Season knobs on the dial")
+			.setDesc("Marks on the rim where the solar year turns. Four seasons shows both equinoxes and both solstices; two halves shows the equinoxes only.")
+			.addDropdown((d) => d
+				.addOption("four", "Four seasons")
+				.addOption("two", "Two halves")
+				.addOption("off", "Off")
+				.setValue(s.seasons)
+				.onChange(async (v) => {
+					s.seasons = v as "four" | "two" | "off";
+					await this.plugin.saveSettings();
+					this.plugin.refreshBlocks();
+				}));
+
+		const panels: ["moon" | "sky" | "wheel", string][] = [
+			["moon", "Moon panel background"],
+			["sky", "Sky panel background"],
+			["wheel", "Year view background"]
+		];
+		for (const [kind, name] of panels) {
+			const current = s.panelColors[kind];
+			new Setting(containerEl)
+				.setName(name)
+				.setDesc(current ? `Custom: ${current}. The arrow puts the default back.` : "Default — follows the theme. Pick a color to change it.")
+				.addColorPicker((c) =>
+					c.setValue(current || "#1e2028").onChange(async (v) => {
+						s.panelColors[kind] = v;
+						await this.plugin.saveSettings();
+						this.plugin.refreshBlocks();
+					})
+				)
+				.addExtraButton((b) =>
+					b
+						.setIcon("rotate-ccw")
+						.setTooltip("Use the default")
+						.onClick(async () => {
+							s.panelColors[kind] = "";
+							await this.plugin.saveSettings();
+							this.plugin.refreshBlocks();
+							this.display();
+						})
+				);
+		}
+
+		new Setting(containerEl).setName("Holidays").setHeading();
+
+		const repaint = async () => {
+			await this.plugin.saveSettings();
+			this.plugin.refreshBlocks();
+		};
+
+		new Setting(containerEl)
+			.setName("Show holidays")
+			.setDesc("Off hides every holiday, everywhere. Your own events stay saved and come back when you turn this on again.")
+			.addToggle((t) => t.setValue(s.holidaysEnabled).onChange(async (v) => {
+				s.holidaysEnabled = v;
+				await repaint();
+				this.display();
+			}));
+
+		if (s.holidaysEnabled) {
+			new Setting(containerEl)
+				.setName("Holiday strip and dots")
+				.setDesc("The Today / Next lines under the date, and the dots on the dial. Off clears them away; holidays still appear in the year view. Per block with `feasts: false`.")
+				.addToggle((t) => t.setValue(s.feastStripEnabled).onChange(async (v) => {
+					s.feastStripEnabled = v;
+					await repaint();
+				}));
+
+			new Setting(containerEl)
+				.setName("Holiday strip position")
+				.setDesc("Put the Today / Next lines under the calendars or between the date and the calendars. Per block with `feasts: below` or `feasts: above`.")
+				.addDropdown((d) => d
+					.addOption("below", "Below the calendars")
+					.addOption("above", "Above the calendars")
+					.setValue(s.feastStripPosition)
+					.onChange(async (v) => {
+						s.feastStripPosition = v === "above" ? "above" : "below";
+						await repaint();
+					}));
+
+			new Setting(containerEl)
+				.setName("Your own events")
+				.setDesc("The annual events you added yourself.")
+				.addToggle((t) => t.setValue(s.personalHolidaysEnabled).onChange(async (v) => {
+					s.personalHolidaysEnabled = v;
+					await repaint();
+				}));
+
+			for (const key of ALL_CALENDARS) {
+				new Setting(containerEl)
+					.setName(`${EMOJIS[key]} ${CALENDAR_INFO[key].longName}`)
+					.setClass("eleven-days-holiday-toggle")
+					.addToggle((t) => t.setValue(s.holidayCalendars[key] !== false).onChange(async (v) => {
+						if (v) delete s.holidayCalendars[key];
+						else s.holidayCalendars[key] = false;
+						await repaint();
+					}));
+			}
+		}
 
 		new Setting(containerEl).setName("Personal holidays").setHeading();
 		containerEl.createEl("p", {

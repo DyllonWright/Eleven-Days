@@ -1,3 +1,4 @@
+import { clearHolidayCache } from "./holidays";
 import { Editor, Plugin } from "obsidian";
 import { CalendarBlock } from "./render";
 import {
@@ -6,6 +7,7 @@ import {
 	ElevenDaysSettings,
 	FirstRunModal
 } from "./settings";
+import { LAYOUTS } from "./layouts";
 
 /** Primary fence plus short aliases. Registration of an alias another plugin
  * already claimed fails loudly in Obsidian, so each gets its own try/catch. */
@@ -32,6 +34,7 @@ export default class ElevenDaysPlugin extends Plugin {
 	 * shows; cheap enough to run eagerly, since a render is a few hundred
 	 * elements and the engine memoizes nothing worth preserving. */
 	refreshBlocks(): void {
+		clearHolidayCache();
 		for (const block of this.blocks) {
 			try {
 				block.render();
@@ -64,9 +67,27 @@ export default class ElevenDaysPlugin extends Plugin {
 			}
 		});
 
+		this.addCommand({
+			id: "next-layout",
+			name: "Switch to the next layout",
+			callback: () => this.cycleLayout()
+		});
+
 		if (!this.settings.firstRunDone) {
 			this.app.workspace.onLayoutReady(() => new FirstRunModal(this.app, this).open());
 		}
+	}
+
+	/** Step the global layout on by one and repaint. Blocks that pin their own
+	 * with a `layout:` fence argument keep it. */
+	cycleLayout(skipLegacy = false): void {
+		let i = (LAYOUTS.indexOf(this.settings.layout) + 1) % LAYOUTS.length;
+		// The in-block button does not exist in legacy, so it must never
+		// lead there: that click would have no way back.
+		if (skipLegacy && LAYOUTS[i] === "legacy") i = (i + 1) % LAYOUTS.length;
+		this.settings.layout = LAYOUTS[i];
+		void this.saveSettings();
+		this.refreshBlocks();
 	}
 
 	onunload(): void {
@@ -80,9 +101,15 @@ export default class ElevenDaysPlugin extends Plugin {
 		// and both get indexed into on every render.
 		if (!this.settings.holidays) this.settings.holidays = {};
 		if (!this.settings.holidayEmoji) this.settings.holidayEmoji = {};
+		if (!this.settings.holidayCalendars) this.settings.holidayCalendars = {};
+		if (typeof this.settings.compact !== "boolean") this.settings.compact = false;
+		if (!["same", "compact", "collapsed"].includes(this.settings.phone)) this.settings.phone = "compact";
+		this.settings.panelColors = Object.assign({ moon: "", sky: "", wheel: "" }, this.settings.panelColors ?? {});
+		if (!LAYOUTS.includes(this.settings.layout)) this.settings.layout = "legacy";
 	}
 
 	async saveSettings(): Promise<void> {
+		clearHolidayCache();
 		await this.saveData(this.settings);
 	}
 }

@@ -6,9 +6,49 @@ An [Obsidian](https://obsidian.md) plugin that shows any date across **eleven ca
 
 👁️ Anno Lucis · 🍎 Discordian · 🌀 'Pataphysical · 🏛️ Poundian · 👑 Thelemic · 🐓 French Revolutionary · 🌙 Islamic · 🐉 Chinese · ☀️ Mayan · 🕎 Hebrew
 
-Drop one code fence into a note and today fans out into eleven todays. Click any card to read that calendar's story. The featured card carries a small **moon phase** glyph — click it to unfold the lunar cycle: tonight's phase and illumination, plus the recent and upcoming new moons, quarters, and full moons with dates — and a **zodiac chip** that opens onto the Sun, Moon, and all eight planets moving through the tropical zodiac, retrogrades and rare events (eclipses, supermoons, meteor showers, a comet almanac) included. The **+** button opens the Wheel of the Year, a full 12×31 grid for browsing and adding your own annual holidays. If you keep daily notes, the arrows walk you day to day — even after you've archived old notes into nested folders.
+Drop one code fence into a note and today fans out into eleven todays. Click any card to read that calendar's story. The featured card carries a small **moon phase** glyph — click it to unfold the lunar cycle: tonight's phase and illumination, plus the recent and upcoming new moons, quarters, and full moons with dates — and a **zodiac chip** that opens onto the Sun, Moon, and all eight planets moving through the tropical zodiac, retrogrades and rare events (eclipses, supermoons, meteor showers, a comet almanac) included. The **Year** button (the **+** in the legacy layout) opens the whole year as a grid, for browsing holidays and adding your own annual events. If you keep daily notes, the arrows walk you day to day — even after you've archived old notes into nested folders.
 
-![Eleven calendar systems in one block, spectrum-tinted](screenshots/hero.png)
+![The dial layout: one ring per calendar, today at twelve o'clock](screenshots/dial.png)
+
+## Layouts
+
+Version 0.3 adds four layouts beside the original. Existing installs keep the original look, now named **Legacy**, until you choose another under **Settings → Appearance → Layout**. The ◔ button on the date card steps through the newer layouts, and a block can pin its own with `layout:`.
+
+| Layout | What it shows |
+|---|---|
+| **Legacy** | The original card grid, unchanged. |
+| **Cards** | The same card grid on your vault theme's own surfaces. |
+| **Ledger** | Ten rows on a shared baseline: calendar, day, month and year. |
+| **Dial** | One ring per calendar, each cut into that calendar's own months, turned so today stands at twelve o'clock. Past lies to the left, future to the right. |
+| **Pie** | Ten wedges around a hub that carries tonight's moon. |
+
+The newer layouts follow your theme, light or dark, and size themselves to the width of the note rather than the window.
+
+### The dial
+
+![Clicking a month on the dial: Shevat, its dates, and how far off it lies](screenshots/dial-detail.png)
+
+- **Rings.** The outer ring belongs to the featured calendar and carries three-letter month labels. Hover a ring to read that calendar in the hub.
+- **Click a month** to see its dates, how far away it lies, and every holiday that falls inside it. The detail opens beside the dial, so nothing shifts under the cursor.
+- **Dots** mark holidays. Click one for its date and a jump to the year view.
+- **Season knobs** on the rim mark where the solar year turns: a small sun at each solstice, a half-lit disc at each equinox. The plugin reads them from the sun's position, so they land on the true dates each year.
+- **Today / Next** lists today's holidays and the next few to come.
+
+**Compact** tightens the dial into a short header, about 310 px tall in a 600 px-wide note, with the readout in two columns:
+
+![The compact dial](screenshots/dial-compact.png)
+
+### Pie, ledger, cards
+
+![Pie layout](screenshots/pie.png)
+
+![Ledger layout](screenshots/ledger.png)
+
+![Cards layout](screenshots/cards.png)
+
+### Legacy
+
+![Legacy layout: eleven calendar systems in one block, spectrum-tinted](screenshots/hero.png)
 
 ## Why eleven calendars?
 
@@ -116,6 +156,12 @@ sky: false
 weekday: true
 emphasis: weekday
 featured: thelemic
+layout: dial
+compact: true
+seasons: four
+feasts: below
+open: year
+yearcal: hebrew
 ```
 ````
 
@@ -125,8 +171,13 @@ featured: thelemic
 - `nav: false` / `weekly: false` / `moon: false` / `sky: false` — hide the arrows, the weekly link, the moon phase, or the zodiac chip for this block.
 - `weekday: true` / `emphasis: weekday` — lead the title with the weekday instead of the date, and choose which of the two reads largest.
 - `featured: thelemic` — pin one system into the featured banner and hide the swap arrows for this block. Any calendar key works: `gregorian`, `illuminati`, `erisian`, `pataphysical`, `poundian`, `thelemic`, `frenchRev`, `islamic`, `chinese`, `mayan`, `hebrew`.
+- `layout:` — `legacy`, `cards`, `ledger`, `dial`, or `pie`. Pins this block; its ◔ button then hides.
+- `compact: true` — the short-header form of the newer layouts.
+- `seasons:` — `four`, `two` (equinoxes only), or `off`, for the knobs on the dial's rim.
+- `feasts:` — `below` or `above` places the Today / Next lines; `false` hides them along with the dial's holiday dots.
+- `open:` — `year`, `moon`, or `sky` opens that panel when the block first draws. `yearcal:` picks the calendar the year view starts on.
 
-`11days` and `calendar` work as fence aliases, and the command palette offers **Insert calendar block**. Click any small card to swap its mythos into the featured banner, or use the ▴▾ stepper beside the featured name. The **+** button opens the Wheel of the Year to add or browse annual holidays.
+`11days` and `calendar` work as fence aliases, and the command palette offers **Insert calendar block**. Click any small card to read that calendar's story, or use the ▴▾ stepper beside the featured name. The **Year** button (**+** in legacy) opens the year view to add or browse annual holidays.
 
 ## The sky
 
@@ -140,9 +191,19 @@ The **zodiac chip** opens the full sky panel: the Sun and Moon's tropical zodiac
 
 Planet and node positions come from Meeus lunar theory and JPL's approximate Keplerian elements, accurate to roughly ten arcminutes between 1800 and 2050; outside that range the panel falls back to the Sun and Moon alone. Turn any of it off in settings (or per-block with `moon: false` / `sky: false`); planets and lunar points toggle independently.
 
-## Wheel of the Year
+## Year view
 
-The **+** button opens a 12×31 grid of the whole year: every built-in feast alongside your own personal holidays, each wearing its system's glyph. Click a day to see what lands there and add or remove your own annual events inline — no need to navigate to that date first.
+In the newer layouts the **Year** button opens the whole year as a grid, one square per day. A row of tabs redraws the grid in any of the eleven calendars' own months: twelve Gregorian months, five Discordian seasons of 73 days, eighteen Mayan months of 20, thirteen Hebrew months in a leap year.
+
+![Year view on the Discordian calendar: five seasons, its own holidays outlined](screenshots/year-view.png)
+
+- The selected calendar's own holidays wear an outline in its colour; other calendars' holidays show as a muted tint.
+- A solid ring marks today; a dashed ring marks the day you picked.
+- Click a day to see what lands there, and add or remove your own annual events inline.
+
+### Wheel of the Year (legacy)
+
+In the legacy layout the **+** button opens the original 12×31 Gregorian grid, unchanged:
 
 ![Wheel of the Year open on December 25, a crowded day: five systems' feasts, plus a personal event added inline](screenshots/wheel-of-the-year.png)
 
@@ -171,16 +232,60 @@ Four ways to tint the cards, set globally in settings or per-block with `style:`
 
 ## Settings
 
-- Daily-note folder and date format (blank = auto-detect)
-- Archive root, searched recursively
-- Weekly-note folder + format, with its own toggle
-- Moon phase on the featured card, with its own toggle (or `moon: false` per block)
-- Zodiac chip and sky panel, with its own toggle (or `sky: false` per block); planets and lunar points (Lilith + North Node) toggle independently
-- Weekday-as-title, and which line reads largest — the date or the weekday (or `weekday:` / `emphasis:` per block)
-- Featured calendar — which system leads by default (or `featured:` per block)
-- Color style + mono base color
-- Personal holidays: add / remove annual events from the Wheel of the Year, or bulk-import from a JSON file shaped like `{"MM-DD": ["Event", …]}`
-- First-run setup, re-openable any time
+Every switch takes effect at once, and none of them deletes anything: turning holidays or your own events off only hides them.
+
+### Daily notes
+
+| Setting | What it does |
+|---|---|
+| Daily-note navigation | Shows or hides the ‹ › arrows that walk between daily notes. |
+| Daily-note folder, Date format | Where daily notes live and how their filenames read. Blank auto-detects from Daily Notes or Periodic Notes. |
+| Archive root | A folder searched recursively for older daily notes. |
+| Weekly-note link, folder, format, archive root | The "Week N" link on the date card and where it points. |
+
+### The sky
+
+| Setting | What it does |
+|---|---|
+| Moon phase | The moon glyph and its panel (`moon: false` per block). |
+| Zodiac chip | The zodiac chip and the sky panel (`sky: false` per block). |
+| Planets in the sky panel | Mercury through Pluto, with retrograde marks. |
+| Lunar points | Black Moon Lilith and the North Node. |
+
+### The featured card
+
+| Setting | What it does |
+|---|---|
+| Weekday as the title | Leads with the weekday instead of the date (`weekday:` per block). |
+| Title emphasis | Which line reads largest, the date or the weekday (`emphasis:` per block). |
+| Featured calendar | Which system leads by default (`featured:` per block). |
+
+### Appearance
+
+| Setting | What it does |
+|---|---|
+| Layout | Legacy, Cards, Ledger, Dial, or Pie (`layout:` per block). |
+| Color style, Mono base color | How the calendars get their colours (see Color styles). |
+| Compact | Tighter spacing and a smaller dial for a short header (`compact: true` per block). Newer layouts only. |
+| On phones | How the block loads on a phone: compact (the default), header only with a tap to open the calendars, or the same as on the computer. `collapsed: true` folds any single block, on any device. |
+| Season knobs on the dial | Four seasons, two halves (equinoxes only), or off (`seasons:` per block). |
+| Moon panel background, Sky panel background, Year view background | A colour of your own for each pop-out panel. The arrow puts the theme default back. |
+
+### Holidays
+
+| Setting | What it does |
+|---|---|
+| Show holidays | The master switch. Off hides every holiday everywhere; your own events stay saved. |
+| Holiday strip and dots | The Today / Next lines and the dots on the dial. Off clears them from the face; holidays still appear in the year view (`feasts: false` per block). |
+| Holiday strip position | Below the calendars or above them (`feasts: below` / `feasts: above` per block). |
+| Your own events | Shows or hides the annual events you added. |
+| One switch per calendar | Shows or hides that calendar's built-in holidays. |
+
+### Personal holidays and import
+
+- Add or remove annual events here or in the year view.
+- Bulk-import from a JSON file shaped like `{"MM-DD": ["Event", …]}`.
+- First-run setup stays re-openable at the bottom of the page.
 
 Holidays live in the plugin's own `data.json`, so they travel with whatever syncs your vault.
 

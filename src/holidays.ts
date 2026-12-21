@@ -17,7 +17,7 @@
  * "[object Object]" on every card. Emoji therefore live in a parallel map keyed
  * "MM-DD|label", which no calendar math ever sees. */
 
-import buildCalendars from "./engine";
+import { sweepYear } from "./yearmap";
 import type { CalendarKey } from "./engine";
 import { EMOJIS } from "./calendars";
 import type { ElevenDaysSettings } from "./settings";
@@ -34,6 +34,14 @@ export interface HolidayHit {
 	sourceName: string;
 	label: string;
 	emoji: string;
+}
+
+/** Whether holidays from one source show at all. The master switch outranks
+ * everything; a calendar with no entry of its own counts as on. */
+export function showsHolidays(settings: ElevenDaysSettings, source: HolidaySource): boolean {
+	if (settings.holidaysEnabled === false) return false;
+	if (source === "personal") return settings.personalHolidaysEnabled !== false;
+	return settings.holidayCalendars?.[source] !== false;
 }
 
 /** Stable key for the emoji side-map. Labels are unique per date by
@@ -63,17 +71,15 @@ export function builtInHolidays(year: number): Map<string, HolidayHit[]> {
 	if (cached) return cached;
 
 	const out = new Map<string, HolidayHit[]>();
+	// The sweep itself lives in yearmap.ts, shared with the dial's rings, so a
+	// block that shows both pays for one pass over the year, not two.
+	const rows = sweepYear(year);
+	let i = 0;
 	for (let month = 1; month <= 12; month++) {
-		for (let day = 1; day <= daysInMonth(year, month); day++) {
+		for (let day = 1; day <= daysInMonth(year, month); day++, i++) {
 			const mmdd = `${pad2(month)}-${pad2(day)}`;
-			let data;
-			try {
-				// Empty personal map: built-ins only, nothing of the user's mixed in.
-				data = buildCalendars(`${year}-${mmdd}`, {});
-			} catch (e) {
-				console.error("Eleven Days: year sweep failed on", mmdd, e);
-				continue;
-			}
+			const data = rows[i];
+			if (!data) continue;
 			const hits: HolidayHit[] = [];
 			for (const key of Object.keys(data) as CalendarKey[]) {
 				const entry = data[key];
@@ -105,13 +111,41 @@ export function builtInHolidays(year: number): Map<string, HolidayHit[]> {
  *
  * Personal events sort first so a day that carries both leads with the user's
  * own — their events matter more to them than Mayan Reed does. */
+const mergedCache = new Map<number, Map<string, HolidayHit[]>>();
+
+/** Drop the merged-holiday cache. Called whenever settings save or blocks
+ * repaint, the only moments the answer can change. */
+export function clearHolidayCache(): void {
+	mergedCache.clear();
+}
+
+/** One year's holidays after every switch has had its say. A dial render asks
+ * for this thousands of times, so the answer stays cached until settings move.
+ * Treat the returned map as read-only. */
 export function yearHolidays(
+	year: number,
+	settings: ElevenDaysSettings
+): Map<string, HolidayHit[]> {
+	const hit = mergedCache.get(year);
+	if (hit) return hit;
+	const out = mergeYearHolidays(year, settings);
+	if (mergedCache.size > 8) mergedCache.clear();
+	mergedCache.set(year, out);
+	return out;
+}
+
+function mergeYearHolidays(
 	year: number,
 	settings: ElevenDaysSettings
 ): Map<string, HolidayHit[]> {
 	const builtIn = builtInHolidays(year);
 	const merged = new Map<string, HolidayHit[]>();
-	for (const [mmdd, hits] of builtIn) merged.set(mmdd, [...hits]);
+	if (settings.holidaysEnabled === false) return merged;
+	for (const [mmdd, hits] of builtIn) {
+		const shown = hits.filter((h) => showsHolidays(settings, h.source));
+		if (shown.length) merged.set(mmdd, shown);
+	}
+	if (!showsHolidays(settings, "personal")) return merged;
 
 	for (const [mmdd, labels] of Object.entries(settings.holidays ?? {})) {
 		if (!Array.isArray(labels) || !labels.length) continue;
@@ -138,4 +172,41 @@ export function yearHolidays(
 export function cellGlyphs(hits: HolidayHit[]): { glyphs: string[]; overflow: boolean } {
 	if (hits.length > 2) return { glyphs: [], overflow: true };
 	return { glyphs: hits.map((h) => h.emoji), overflow: false };
+}
+
+/* --------------------------------------------------------------------------
+   Looking ahead
+   -------------------------------------------------------------------------- */
+
+export interface UpcomingDay {
+	/** Days from the reference date; always at least 1. */
+	inDays: number;
+	year: number;
+	mmdd: string;
+	hits: HolidayHit[];
+}
+
+/** The next marked days after `dateStr`, nearest first. A label that repeats
+ * on a short cycle (one Mayan feast lands every twenty days) appears once, at
+ * its nearest occurrence, so it cannot crowd out everything else. */
+export function upcomingHolidays(
+	dateStr: string,
+	settings: ElevenDaysSettings,
+	limit: number,
+	horizon = 120
+): UpcomingDay[] {
+	const [y, m, d] = dateStr.split("-").map(Number);
+	const t0 = Date.UTC(y, m - 1, d);
+	const out: UpcomingDay[] = [];
+	const seen = new Set<string>();
+	for (let i = 1; i <= horizon && out.length < limit; i++) {
+		const dt = new Date(t0 + i * 86400000);
+		const year = dt.getUTCFullYear();
+		const mmdd = `${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
+		const fresh = (yearHolidays(year, settings).get(mmdd) ?? []).filter((h) => !seen.has(h.label));
+		if (!fresh.length) continue;
+		for (const h of fresh) seen.add(h.label);
+		out.push({ inDays: i, year, mmdd, hits: fresh });
+	}
+	return out;
 }

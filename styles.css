@@ -160,7 +160,7 @@
     gap: 16px;
     align-items: stretch;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--ed-accent, #00b4d8) 5%, var(--background-secondary, #10121a));
+    background: var(--ed-panel-bg, color-mix(in srgb, var(--ed-accent, #00b4d8) 5%, var(--background-secondary, #10121a)));
     border: 1px solid color-mix(in srgb, var(--ed-accent, #00b4d8) 28%, transparent);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
     animation: fadeIn 0.18s cubic-bezier(0.4, 0, 0.2, 1);
@@ -1029,7 +1029,7 @@
     margin: 0 0 8px 0;
     padding: 12px 16px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--ed-accent, #00b4d8) 5%, var(--background-secondary, #10121a));
+    background: var(--ed-panel-bg, color-mix(in srgb, var(--ed-accent, #00b4d8) 5%, var(--background-secondary, #10121a)));
     border: 1px solid color-mix(in srgb, var(--ed-accent, #00b4d8) 28%, transparent);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
     animation: fadeIn 0.18s cubic-bezier(0.4, 0, 0.2, 1);
@@ -1160,7 +1160,7 @@
     margin: 0 0 8px 0;
     padding: 12px 14px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--ed-accent, #00b4d8) 5%, var(--background-secondary, #10121a));
+    background: var(--ed-panel-bg, color-mix(in srgb, var(--ed-accent, #00b4d8) 5%, var(--background-secondary, #10121a)));
     border: 1px solid color-mix(in srgb, var(--ed-accent, #00b4d8) 28%, transparent);
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
     animation: fadeIn 0.18s cubic-bezier(0.4, 0, 0.2, 1);
@@ -1480,3 +1480,1525 @@
     }
 }
 
+
+/* ==========================================================================
+   0.3.0 — the newer layouts: cards, ledger, dial, pie
+   --------------------------------------------------------------------------
+   Everything below hangs off .ed-modern, a class the renderer adds only when a
+   layout other than "legacy" leads. A legacy block never wears it, so nothing
+   here can reach the original cards.
+
+   Two rules the legacy sheet does not follow:
+     - surfaces and ink come from the vault's theme variables, so a light
+       vault and a dark one both look intended;
+     - breakpoints measure the BLOCK (container queries), not the window, so
+       a narrow side pane on a wide desktop gets the narrow layout too.
+   ========================================================================== */
+
+.multi-calendar-main-wrapper.ed-modern {
+    min-height: 0;
+    contain-intrinsic-size: auto 320px;
+    container-type: inline-size;
+    container-name: eleven;
+    --ed-hair: var(--background-modifier-border);
+    --ed-serif: 'EsotericNumbers', 'Georgia', serif;
+}
+
+/* --- Featured card: same furniture, theme surfaces ----------------------- */
+.eleven-days-root.ed-modern .multi-calendar-card.featured-card {
+    background-color: var(--background-secondary);
+    border: 1px solid var(--ed-hair);
+    border-radius: 10px;
+    box-shadow: none;
+    padding: 10px 16px;
+}
+
+.eleven-days-root.ed-modern .featured-left {
+    grid-template-columns: auto minmax(0, auto) auto auto;
+    grid-template-areas:
+        "swap name add lay"
+        "swap shelf shelf shelf";
+    text-transform: none;
+    letter-spacing: 0.01em;
+    font-size: 0.86em;
+    font-weight: 600;
+}
+
+.eleven-days-root .ed-layout-btn {
+    grid-area: lay;
+    background: transparent;
+    border: 1px solid color-mix(in srgb, var(--ed-accent, #00b4d8) 30%, transparent);
+    color: var(--ed-accent, var(--interactive-accent));
+    box-shadow: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8em;
+    line-height: 1;
+    padding: 0;
+    cursor: pointer;
+}
+
+.eleven-days-root .ed-layout-btn:hover {
+    background-color: color-mix(in srgb, var(--ed-accent, #00b4d8) 18%, transparent);
+}
+
+/* --- Feast strip: today in full, then what comes next --------------------- */
+.eleven-days-root .ed-feasts {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    margin: 8px 2px 10px;
+    font-size: 0.84em;
+    line-height: 1.35;
+}
+
+.eleven-days-root .ed-feast-row {
+    display: flex;
+    align-items: baseline;
+    min-width: 0;
+}
+
+/* Wrapped lines hang under the first item, not under the kicker. */
+.eleven-days-root .ed-feast-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 16px;
+    min-width: 0;
+}
+
+.eleven-days-root .ed-feast-kicker {
+    flex: none;
+    width: 3.8em;
+    font-size: 0.76em;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+}
+
+.eleven-days-root .ed-feast-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    min-width: 0;
+    max-width: 100%;
+    color: var(--text-normal);
+}
+
+.eleven-days-root button.ed-feast-item {
+    background: none;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    height: auto;
+    font: inherit;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.eleven-days-root button.ed-feast-item:hover .ed-feast-label {
+    color: var(--text-normal);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.eleven-days-root .ed-feast-label {
+    min-width: 0;
+    max-width: 24em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.eleven-days-root .ed-feast-row.is-today .ed-feast-label {
+    font-style: italic;
+}
+
+.eleven-days-root .ed-feast-when {
+    flex: none;
+    color: var(--text-accent);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.eleven-days-root .ed-feast-more {
+    flex: none;
+    font-size: 0.85em;
+    color: var(--text-faint);
+}
+
+.eleven-days-root .ed-stage {
+    width: 100%;
+    margin: 0 0 14px;
+}
+
+/* --- Cards: the legacy markup under theme surfaces ------------------------ */
+.eleven-days-root.ed-layout-cards .multi-calendar-subgrid {
+    grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+}
+
+.eleven-days-root.ed-layout-cards .multi-calendar-card:not(.featured-card) {
+    background-color: var(--background-secondary);
+    border: 1px solid var(--ed-hair);
+    border-top: 2px solid var(--card-accent, var(--ed-accent));
+    border-radius: 8px;
+    box-shadow: none;
+    min-height: 82px;
+    padding: 8px 6px 9px;
+}
+
+.eleven-days-root.ed-layout-cards .multi-calendar-card:not(.featured-card):hover,
+.eleven-days-root.ed-layout-cards .multi-calendar-card.active-card-info {
+    background-color: color-mix(in srgb, var(--card-accent, var(--ed-accent)) 10%, var(--background-secondary));
+}
+
+.eleven-days-root.ed-layout-cards .multi-calendar-card:not(.featured-card) {
+    justify-content: center;
+    gap: 2px;
+}
+
+.eleven-days-root.ed-layout-cards .multi-calendar-card .card-month-year {
+    font-family: inherit;
+    font-size: 0.78em;
+    font-weight: 500;
+    color: var(--text-muted);
+    opacity: 1;
+}
+
+.eleven-days-root.ed-layout-cards .multi-calendar-card .card-system-name {
+    text-transform: none;
+    letter-spacing: 0.01em;
+    font-size: 0.76em;
+    font-weight: 600;
+}
+
+/* --- Ledger: ten rows, one baseline --------------------------------------- */
+.eleven-days-root .ed-ledger {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(5, auto);
+    grid-auto-flow: column;
+    column-gap: 28px;
+    border-top: 1px solid var(--ed-hair);
+}
+
+.eleven-days-root .ed-row {
+    display: grid;
+    grid-template-columns: 1.4em minmax(0, 6.2em) 5.7em minmax(0, 1fr);
+    align-items: baseline;
+    gap: 8px;
+    padding: 6px 6px 6px 8px;
+    border-bottom: 1px solid var(--ed-hair);
+    box-shadow: inset 2px 0 0 var(--c);
+    font-size: 0.88em;
+    line-height: 1.25;
+    cursor: pointer;
+    transition: background-color 0.12s ease;
+}
+
+.eleven-days-root .ed-row:hover,
+.eleven-days-root .ed-row.is-hot,
+.eleven-days-root .ed-row.active-card-info {
+    background-color: color-mix(in srgb, var(--c) 11%, transparent);
+}
+
+.eleven-days-root .ed-row:focus-visible {
+    outline: 2px solid var(--c);
+    outline-offset: -2px;
+}
+
+.eleven-days-root .ed-row-glyph {
+    font-size: 0.95em;
+    text-align: center;
+}
+
+.eleven-days-root .ed-row-name {
+    color: var(--text-muted);
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.eleven-days-root .ed-row.has-holiday .ed-row-name::after {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--c);
+    vertical-align: 0.12em;
+}
+
+.eleven-days-root .ed-row-date {
+    font-family: var(--ed-serif);
+    font-size: 1.22em;
+    font-weight: 700;
+    color: var(--text-normal);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.eleven-days-root .ed-row-rest {
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* --- Dial: a ring per calendar -------------------------------------------- */
+.eleven-days-root .ed-dial-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 348px) minmax(0, 1fr);
+    align-items: center;
+    gap: 26px;
+}
+
+.eleven-days-root .ed-dial-svg,
+.eleven-days-root .ed-pie-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+
+.eleven-days-root .ed-ledger-side {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-flow: row;
+}
+
+.eleven-days-root .ed-ledger-side .ed-row {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.eleven-days-root .ed-ring {
+    cursor: pointer;
+    transition: opacity 0.15s ease;
+}
+
+.eleven-days-root .ed-seg {
+    fill: var(--c);
+    opacity: 0.56;
+}
+
+.eleven-days-root .ed-seg {
+    opacity: 0.74;
+}
+
+.eleven-days-root .ed-seg.is-alt { opacity: 0.5; }
+.eleven-days-root .ed-seg.is-past { opacity: 0.3; }
+.eleven-days-root .ed-seg.is-past.is-alt { opacity: 0.19; }
+.eleven-days-root .ed-seg.is-now { opacity: 1; }
+
+.eleven-days-root .ed-dial-svg.has-hot .ed-ring:not(.is-hot) {
+    opacity: 0.3;
+}
+
+.eleven-days-root .ed-seg-label {
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    fill: var(--text-normal);
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+}
+
+.eleven-days-root .ed-newyear {
+    stroke: var(--text-normal);
+    stroke-width: 1.8;
+    stroke-linecap: round;
+}
+
+.eleven-days-root .ed-feast-dot {
+    fill: var(--text-normal);
+    opacity: 0.85;
+}
+
+.eleven-days-root .ed-hand {
+    stroke: var(--text-normal);
+    stroke-width: 1.3;
+    pointer-events: none;
+}
+
+.eleven-days-root .ed-hand-tip {
+    fill: var(--text-normal);
+}
+
+.eleven-days-root .ed-hub-disc {
+    fill: var(--background-primary);
+    stroke: var(--c, var(--ed-accent));
+    stroke-width: 1.5;
+}
+
+.eleven-days-root .ed-hub text {
+    text-anchor: middle;
+    pointer-events: none;
+}
+
+.eleven-days-root .ed-hub-name {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    fill: var(--text-muted);
+}
+
+.eleven-days-root .ed-hub-date {
+    font-family: var(--ed-serif);
+    font-size: 27px;
+    font-weight: 700;
+    fill: var(--text-normal);
+}
+
+.eleven-days-root .ed-hub-date.is-long { font-size: 19px; }
+
+.eleven-days-root .ed-hub-month {
+    font-size: 10.5px;
+    font-weight: 600;
+    fill: var(--text-muted);
+}
+
+.eleven-days-root .ed-hub-year {
+    font-size: 9px;
+    fill: var(--text-faint);
+}
+
+/* --- Pie: a wedge per calendar -------------------------------------------- */
+.eleven-days-root .ed-pie-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 372px) minmax(0, 1fr);
+    align-items: center;
+    gap: 26px;
+}
+
+.eleven-days-root .ed-slice {
+    cursor: pointer;
+    outline: none;
+}
+
+.eleven-days-root .ed-slice-body {
+    fill: color-mix(in srgb, var(--c) 13%, var(--background-secondary));
+    stroke: color-mix(in srgb, var(--c) 38%, transparent);
+    stroke-width: 1;
+    transition: fill 0.15s ease;
+}
+
+.eleven-days-root .ed-slice:hover .ed-slice-body,
+.eleven-days-root .ed-slice:focus-visible .ed-slice-body,
+.eleven-days-root .ed-slice.is-hot .ed-slice-body {
+    fill: color-mix(in srgb, var(--c) 30%, var(--background-secondary));
+}
+
+.eleven-days-root .ed-slice-rim {
+    fill: var(--c);
+    opacity: 0.55;
+}
+
+.eleven-days-root .ed-slice.is-hot .ed-slice-rim,
+.eleven-days-root .ed-slice.has-holiday .ed-slice-rim {
+    opacity: 1;
+}
+
+.eleven-days-root .ed-slice text {
+    text-anchor: middle;
+    pointer-events: none;
+}
+
+.eleven-days-root .ed-slice-glyph { font-size: 14px; }
+
+.eleven-days-root .ed-slice-date {
+    font-family: var(--ed-serif);
+    font-size: 21px;
+    font-weight: 700;
+    fill: var(--text-normal);
+}
+
+.eleven-days-root .ed-slice-date.is-long { font-size: 15px; }
+
+.eleven-days-root .ed-slice-month {
+    font-size: 9.5px;
+    font-weight: 600;
+    fill: var(--text-muted);
+}
+
+.eleven-days-root .ed-hub.is-button { cursor: pointer; }
+
+.eleven-days-root .ed-hub-moon {
+    font-size: 40px;
+    dominant-baseline: central;
+}
+
+.eleven-days-root .ed-pie-side {
+    padding: 4px 0 4px 16px;
+    border-left: 2px solid var(--c);
+    min-width: 0;
+}
+
+.eleven-days-root .ed-side-name {
+    font-size: 0.82em;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.eleven-days-root .ed-side-date {
+    font-family: var(--ed-serif);
+    font-size: 2em;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--text-normal);
+}
+
+.eleven-days-root .ed-side-month {
+    font-size: 0.9em;
+    color: var(--text-normal);
+}
+
+.eleven-days-root .ed-side-feast {
+    margin-top: 6px;
+    font-size: 0.86em;
+    font-style: italic;
+    color: var(--c);
+}
+
+.eleven-days-root .ed-side-era {
+    margin-top: 10px;
+    font-size: 0.78em;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.eleven-days-root .ed-side-mythos {
+    margin-top: 4px;
+    font-size: 0.84em;
+    line-height: 1.45;
+    color: var(--text-muted);
+}
+
+/* --- Narrow blocks: phones, and side panes -------------------------------- */
+@container eleven (max-width: 620px) {
+    .eleven-days-root .ed-dial-wrap,
+    .eleven-days-root .ed-pie-wrap {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    .eleven-days-root .ed-dial,
+    .eleven-days-root .ed-pie {
+        width: 100%;
+        max-width: 372px;
+        margin: 0 auto;
+    }
+
+    .eleven-days-root .ed-ledger-side {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: repeat(5, auto);
+        grid-auto-flow: column;
+        column-gap: 16px;
+    }
+
+    .eleven-days-root .ed-pie-side {
+        border-left: none;
+        border-top: 2px solid var(--c);
+        padding: 10px 2px 0;
+    }
+}
+
+@container eleven (max-width: 520px) {
+    .eleven-days-root .ed-ledger,
+    .eleven-days-root .ed-ledger-side {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: none;
+        grid-auto-flow: row;
+    }
+
+    .eleven-days-root .ed-feast-label {
+        max-width: 15em;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .eleven-days-root .ed-ring,
+    .eleven-days-root .ed-row,
+    .eleven-days-root .ed-slice-body {
+        transition: none;
+    }
+}
+
+/* The legacy sheet stacks the featured card by WINDOW width, which misses a
+   narrow pane on a wide screen. The newer layouts stack by block width. */
+@container eleven (max-width: 480px) {
+    .eleven-days-root.ed-modern .greg-default-content {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "left" "center" "right";
+        row-gap: 6px;
+        justify-items: center;
+    }
+
+    .eleven-days-root.ed-modern .multi-calendar-card.featured-card.has-holiday .greg-default-content {
+        grid-template-areas: "left" "center" "right" "holiday";
+    }
+
+    .eleven-days-root.ed-modern .featured-left,
+    .eleven-days-root.ed-modern .featured-shelf {
+        justify-content: center;
+    }
+
+    .eleven-days-root.ed-modern .featured-right {
+        flex-direction: row;
+        align-items: baseline;
+        justify-content: center;
+        gap: 10px;
+        text-align: center;
+    }
+
+    .eleven-days-root.ed-modern .featured-week {
+        margin-top: 0;
+    }
+
+    .eleven-days-root.ed-modern .featured-subdate {
+        white-space: normal;
+        text-align: center;
+    }
+}
+
+/* --- Dial: clicks land in the side column, never in the header ----------- */
+.eleven-days-root .ed-dial-side {
+    position: relative;
+    min-width: 0;
+}
+
+.eleven-days-root .ed-dial-detail {
+    display: none;
+    position: relative;
+    padding: 4px 28px 4px 16px;
+    border-left: 2px solid var(--c);
+    min-width: 0;
+}
+
+.eleven-days-root .ed-dial-side.is-detail .ed-ledger {
+    display: none;
+}
+
+.eleven-days-root .ed-dial-side.is-detail .ed-dial-detail {
+    display: block;
+    animation: ed-detail-in 0.16s ease-out;
+}
+
+@keyframes ed-detail-in {
+    from { opacity: 0; transform: translateX(6px); }
+    to { opacity: 1; transform: none; }
+}
+
+.eleven-days-root .ed-detail-close {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid var(--ed-hair);
+    border-radius: 50%;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+    font-size: 1em;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.eleven-days-root .ed-detail-close:hover {
+    color: var(--text-normal);
+    border-color: var(--c);
+}
+
+.eleven-days-root .ed-detail-kicker {
+    font-size: 0.8em;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.eleven-days-root .ed-detail-title {
+    font-family: var(--ed-serif);
+    font-size: 1.7em;
+    font-weight: 700;
+    line-height: 1.15;
+    color: var(--text-normal);
+    margin: 2px 0 4px;
+}
+
+.eleven-days-root .ed-detail-title.is-feast {
+    font-size: 1.25em;
+    font-style: italic;
+}
+
+.eleven-days-root .ed-detail-line {
+    font-size: 0.88em;
+    color: var(--text-normal);
+}
+
+.eleven-days-root .ed-detail-status {
+    font-size: 0.88em;
+    font-weight: 600;
+    color: var(--c);
+    margin: 2px 0;
+}
+
+.eleven-days-root .ed-detail-feasts {
+    margin-top: 10px;
+    border-top: 1px solid var(--ed-hair);
+}
+
+.eleven-days-root .ed-detail-feast {
+    display: grid;
+    grid-template-columns: 3.6em minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: baseline;
+    padding: 4px 2px;
+    border-bottom: 1px solid var(--ed-hair);
+    font-size: 0.82em;
+    cursor: pointer;
+}
+
+.eleven-days-root .ed-detail-feast:hover {
+    background-color: color-mix(in srgb, var(--c) 11%, transparent);
+}
+
+.eleven-days-root .ed-detail-feast-when {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.eleven-days-root .ed-detail-feast-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.eleven-days-root .ed-detail-feast-rel,
+.eleven-days-root .ed-detail-more {
+    font-size: 0.92em;
+    color: var(--text-faint);
+    white-space: nowrap;
+}
+
+.eleven-days-root .ed-detail-mythos {
+    margin-top: 10px;
+    font-size: 0.82em;
+    line-height: 1.45;
+    color: var(--text-muted);
+}
+
+.eleven-days-root .ed-detail-action {
+    margin-top: 12px;
+    padding: 3px 10px;
+    height: auto;
+    border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+    border-radius: 6px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-normal);
+    font-size: 0.82em;
+    cursor: pointer;
+}
+
+.eleven-days-root .ed-detail-action:hover {
+    background-color: color-mix(in srgb, var(--c) 14%, transparent);
+}
+
+/* --- Dial: holidays as targets, a picked month, a pointer ----------------- */
+.eleven-days-root .ed-seg {
+    transition: opacity 0.12s ease;
+}
+
+.eleven-days-root .ed-seg:hover {
+    opacity: 0.92;
+}
+
+.eleven-days-root .ed-seg.is-picked {
+    opacity: 1;
+    stroke: var(--text-normal);
+    stroke-width: 1.3;
+}
+
+.eleven-days-root .ed-feast {
+    cursor: pointer;
+}
+
+.eleven-days-root .ed-feast-hit {
+    fill: transparent;
+}
+
+.eleven-days-root .ed-feast-dot {
+    transition: r 0.12s ease;
+    stroke: color-mix(in srgb, var(--background-primary) 55%, transparent);
+    stroke-width: 0.6;
+}
+
+.eleven-days-root .ed-feast.is-past .ed-feast-dot {
+    opacity: 0.4;
+}
+
+.eleven-days-root .ed-feast:hover .ed-feast-dot {
+    r: 3.4px;
+    opacity: 1;
+}
+
+.eleven-days-root .ed-feast.is-picked .ed-feast-dot {
+    r: 4px;
+    opacity: 1;
+    fill: var(--background-primary);
+    stroke: var(--text-normal);
+    stroke-width: 1.6;
+}
+
+.eleven-days-root .ed-marker {
+    stroke: var(--text-normal);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+    opacity: 0.85;
+    pointer-events: none;
+}
+
+.eleven-days-root .ed-hub-date.is-xlong {
+    font-size: 13.5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .eleven-days-root .ed-dial-side.is-detail .ed-dial-detail {
+        animation: none;
+    }
+}
+
+.eleven-days-root .ed-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* --- Feast strip: rows on the left, the way into the year view on the right */
+.eleven-days-root .ed-feasts {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.eleven-days-root .ed-feast-rows {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.eleven-days-root .ed-year-open {
+    flex: none;
+    height: auto;
+    padding: 2px 9px;
+    border: 1px solid var(--ed-hair);
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+    font-size: 0.9em;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.eleven-days-root .ed-year-open:hover {
+    color: var(--text-normal);
+    border-color: var(--ed-accent, var(--interactive-accent));
+}
+
+/* --- Pop-out panels under the newer layouts: theme surfaces --------------- */
+.eleven-days-root.ed-modern .featured-moon-panel,
+.eleven-days-root.ed-modern .featured-sky-panel,
+.eleven-days-root.ed-modern .featured-wheel-panel {
+    background: var(--ed-panel-bg, var(--background-secondary));
+    border: 1px solid var(--ed-hair);
+    border-radius: 10px;
+    box-shadow: none;
+}
+
+/* --- Year view: any calendar's months, a square per day ------------------- */
+.eleven-days-root .ed-year-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin-bottom: 8px;
+}
+
+.eleven-days-root .ed-year-title {
+    font-family: var(--ed-serif);
+    font-size: 1.1em;
+    font-weight: 700;
+    color: var(--text-normal);
+}
+
+.eleven-days-root .ed-year-sub {
+    font-size: 0.8em;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.eleven-days-root .ed-year-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 10px;
+}
+
+.eleven-days-root .ed-year-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: auto;
+    padding: 2px 8px;
+    border: 1px solid var(--ed-hair);
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+    font-size: 0.76em;
+    line-height: 1.5;
+    cursor: pointer;
+}
+
+.eleven-days-root .ed-year-tab:hover {
+    color: var(--text-normal);
+    border-color: var(--tab);
+}
+
+.eleven-days-root .ed-year-tab.is-active {
+    color: var(--text-normal);
+    border-color: var(--tab);
+    background-color: color-mix(in srgb, var(--tab) 22%, transparent);
+    font-weight: 600;
+}
+
+.eleven-days-root .ed-year-scroll {
+    overflow-x: auto;
+    padding-bottom: 2px;
+}
+
+.eleven-days-root .ed-year-grid {
+    display: grid;
+    grid-template-columns: minmax(3.2em, auto) repeat(var(--cols), minmax(11px, 1fr));
+    gap: 2px;
+    align-items: center;
+}
+
+.eleven-days-root .ed-year-grid.is-dense {
+    grid-template-columns: minmax(3.2em, auto) repeat(var(--cols), minmax(6px, 1fr));
+    gap: 1px;
+}
+
+.eleven-days-root .ed-year-label {
+    padding-right: 8px;
+    font-size: 0.72em;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+    max-width: 9em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    position: sticky;
+    left: 0;
+    background: var(--ed-panel-bg, var(--background-secondary));
+    z-index: 1;
+}
+
+.eleven-days-root .ed-year-cell {
+    aspect-ratio: 1;
+    min-width: 0;
+    border-radius: 3px;
+    background-color: color-mix(in srgb, var(--cal) 13%, var(--background-modifier-border));
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.08s ease;
+}
+
+.eleven-days-root .ed-year-grid.is-dense .ed-year-cell {
+    border-radius: 1.5px;
+}
+
+.eleven-days-root .ed-year-cell.is-void {
+    background: transparent;
+    cursor: default;
+}
+
+.eleven-days-root .ed-year-cell.is-past {
+    background-color: color-mix(in srgb, var(--cal) 5%, var(--background-modifier-border));
+}
+
+.eleven-days-root .ed-year-cell.has-holiday {
+    background-color: color-mix(in srgb, var(--cell) 62%, var(--background-secondary));
+}
+
+.eleven-days-root .ed-year-cell.has-holiday.is-crowded {
+    background-color: var(--cell);
+}
+
+.eleven-days-root .ed-year-cell.has-holiday.is-past {
+    background-color: color-mix(in srgb, var(--cell) 30%, var(--background-secondary));
+}
+
+.eleven-days-root .ed-year-cell:not(.is-void):hover {
+    transform: scale(1.25);
+    z-index: 2;
+}
+
+.eleven-days-root .ed-year-cell.is-today {
+    box-shadow: 0 0 0 1.5px var(--text-normal);
+    z-index: 1;
+}
+
+.eleven-days-root .ed-year-cell.is-selected {
+    box-shadow: 0 0 0 2px var(--cal), 0 0 0 3px var(--background-primary);
+    z-index: 2;
+}
+
+.eleven-days-root .ed-year-cell:focus-visible {
+    outline: 2px solid var(--text-normal);
+    outline-offset: 1px;
+}
+
+.eleven-days-root .ed-year-glyph {
+    font-size: 0.62em;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.eleven-days-root .wheel-detail-native {
+    margin-left: 8px;
+    font-size: 0.85em;
+    color: var(--text-muted);
+}
+
+.eleven-days-root.ed-modern .wheel-detail {
+    border-top-color: var(--ed-hair);
+}
+
+@container eleven (max-width: 560px) {
+    .eleven-days-root .ed-year-glyph {
+        display: none;
+    }
+
+    .eleven-days-root .ed-year-tab-name {
+        display: none;
+    }
+
+    .eleven-days-root .ed-year-tab {
+        padding: 3px 7px;
+        font-size: 0.9em;
+    }
+
+    .eleven-days-root .ed-year-tab.is-active .ed-year-tab-name {
+        display: inline;
+    }
+}
+
+/* --- Compact: the block as a short header ---------------------------------
+   Sized against one real note: about 600 px wide and 310 px tall, all in. */
+.eleven-days-root.ed-compact .multi-calendar-featured-wrapper {
+    margin: 4px 0 6px;
+}
+
+.eleven-days-root.ed-compact .multi-calendar-card.featured-card {
+    min-height: 0;
+    padding: 5px 14px;
+}
+
+.eleven-days-root.ed-compact .emphasis-weekday .featured-weekday,
+.eleven-days-root.ed-compact .emphasis-date .featured-subdate {
+    font-size: 1.35em;
+}
+
+.eleven-days-root.ed-compact .ed-stage {
+    margin-bottom: 6px;
+}
+
+.eleven-days-root.ed-compact .ed-feasts {
+    margin: 4px 2px 6px;
+    font-size: 0.78em;
+}
+
+.eleven-days-root.ed-compact .ed-row {
+    padding-top: 2px;
+    padding-bottom: 2px;
+    font-size: 0.8em;
+}
+
+.eleven-days-root.ed-compact .ed-dial-wrap {
+    grid-template-columns: minmax(0, 224px) minmax(0, 1fr);
+    gap: 16px;
+}
+
+/* Beside a small dial the readout runs two columns: glyph, name, date. */
+.eleven-days-root.ed-compact .ed-ledger-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(5, auto);
+    grid-auto-flow: column;
+    column-gap: 12px;
+}
+
+.eleven-days-root.ed-compact .ed-ledger-side .ed-row {
+    grid-template-columns: 1.3em minmax(0, 1fr) auto;
+}
+
+.eleven-days-root.ed-compact .ed-ledger-side .ed-row-rest {
+    display: none;
+}
+
+.eleven-days-root.ed-compact .ed-dial-side .ed-feasts {
+    margin: 8px 0 0;
+}
+
+.eleven-days-root.ed-compact .ed-dial-side.is-detail .ed-feasts {
+    display: none;
+}
+
+.eleven-days-root.ed-compact .ed-dial-detail {
+    max-height: 228px;
+    overflow-y: auto;
+    font-size: 0.9em;
+}
+
+/* At this size the small print inside the dial stops reading; drop it and
+   let the hub carry two larger lines. */
+.eleven-days-root.ed-compact .ed-seg-label,
+.eleven-days-root.ed-compact .ed-hub-name,
+.eleven-days-root.ed-compact .ed-hub-year {
+    display: none;
+}
+
+.eleven-days-root.ed-compact .ed-hub-date {
+    font-size: 36px;
+    transform: translateY(-4px);
+}
+
+.eleven-days-root.ed-compact .ed-hub-date.is-long { font-size: 24px; }
+.eleven-days-root.ed-compact .ed-hub-date.is-xlong { font-size: 17px; }
+
+.eleven-days-root.ed-compact .ed-hub-month {
+    font-size: 16px;
+}
+
+.eleven-days-root.ed-compact .ed-feast-dot {
+    r: 2.6px;
+}
+
+@container eleven (max-width: 620px) {
+    .eleven-days-root.ed-compact .ed-dial-wrap {
+        grid-template-columns: minmax(0, 224px) minmax(0, 1fr);
+        gap: 14px;
+    }
+
+    .eleven-days-root.ed-compact .ed-dial {
+        margin: 0;
+    }
+}
+
+@container eleven (max-width: 470px) {
+    .eleven-days-root.ed-compact .ed-dial-wrap {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .eleven-days-root.ed-compact .ed-dial {
+        max-width: 250px;
+        margin: 0 auto;
+    }
+}
+
+/* The strip and the dots already name today's feast; a compact header does
+   not repeat it on a row of its own. */
+.eleven-days-root.ed-compact .featured-holiday-row {
+    display: none;
+}
+
+.eleven-days-root.ed-compact .multi-calendar-card.featured-card.has-holiday .greg-default-content {
+    grid-template-areas: "left center right";
+    grid-template-rows: auto;
+    row-gap: 0;
+}
+
+/* Compact readout, second pass: one column again, so each row keeps its
+   month (calendar · day · month). The strip beside the dial gives way
+   instead: today's line and the single next holiday. */
+.eleven-days-root.ed-compact .ed-ledger-side {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-flow: row;
+}
+
+.eleven-days-root.ed-compact .ed-ledger-side .ed-row {
+    grid-template-columns: 1.3em minmax(0, 5.6em) auto minmax(0, 1fr);
+    gap: 6px;
+    padding-top: 1px;
+    padding-bottom: 1px;
+    font-size: 0.76em;
+    line-height: 1.3;
+}
+
+.eleven-days-root.ed-compact .ed-ledger-side .ed-row-rest {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.eleven-days-root.ed-compact .ed-dial-side .ed-feasts {
+    margin: 5px 0 0;
+    align-items: center;
+}
+
+.eleven-days-root.ed-compact .ed-dial-side .ed-feast-row.is-next .ed-feast-item:nth-child(n+2) {
+    display: none;
+}
+
+.eleven-days-root.ed-compact .ed-dial-side .ed-feast-row.is-today ~ .ed-feast-row.is-next {
+    display: none;
+}
+
+.eleven-days-root.ed-compact .ed-dial-side .ed-feast-row {
+    flex-wrap: nowrap;
+    min-width: 0;
+}
+
+.eleven-days-root.ed-compact .ed-dial-side .ed-feast-items,
+.eleven-days-root.ed-compact .ed-dial-side .ed-feast-item {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* --- Season knobs on the dial's rim --------------------------------------- */
+.eleven-days-root .ed-knob {
+    cursor: pointer;
+}
+
+.eleven-days-root .ed-knob-line {
+    stroke: var(--text-normal);
+    stroke-width: 0.8;
+    stroke-dasharray: 1.5 3;
+    opacity: 0.4;
+    fill: none;
+    pointer-events: none;
+}
+
+.eleven-days-root .ed-knob-cap {
+    fill: var(--background-primary);
+    stroke: var(--text-normal);
+    stroke-width: 1.6;
+}
+
+.eleven-days-root .ed-knob.is-solstice .ed-knob-cap {
+    fill: var(--text-normal);
+}
+
+.eleven-days-root .ed-knob-hit {
+    fill: transparent;
+}
+
+.eleven-days-root .ed-knob:hover .ed-knob-cap,
+.eleven-days-root .ed-knob.is-picked .ed-knob-cap {
+    stroke: var(--ed-accent, var(--interactive-accent));
+    stroke-width: 2.4;
+}
+
+.eleven-days-root .ed-knob:hover .ed-knob-line,
+.eleven-days-root .ed-knob.is-picked .ed-knob-line {
+    opacity: 0.85;
+}
+
+/* Hold the compact dial block to its frame once the month column returned. */
+.eleven-days-root.ed-compact .ed-dial-wrap {
+    align-items: center;
+}
+
+/* Season knobs as small drawn icons: a sun at each solstice, a half-lit
+   disc at each equinox, each tinted for its season. */
+.eleven-days-root .ed-knob { --k: var(--text-normal); }
+.eleven-days-root .ed-knob.is-turn-0 { --k: #6fae5a; }
+.eleven-days-root .ed-knob.is-turn-1 { --k: #e3a72f; }
+.eleven-days-root .ed-knob.is-turn-2 { --k: #d9803a; }
+.eleven-days-root .ed-knob.is-turn-3 { --k: #7fb4e6; }
+
+.eleven-days-root .ed-knob-line {
+    stroke: var(--k);
+    opacity: 0.55;
+}
+
+.eleven-days-root .ed-knob-plate {
+    fill: var(--background-primary);
+    stroke: none;
+}
+
+.eleven-days-root .ed-knob-sun,
+.eleven-days-root .ed-knob-half {
+    fill: var(--k);
+}
+
+.eleven-days-root .ed-knob-rays {
+    stroke: var(--k);
+    stroke-width: 1.2;
+    stroke-linecap: round;
+    fill: none;
+}
+
+.eleven-days-root .ed-knob-disc {
+    fill: var(--background-primary);
+    stroke: var(--k);
+    stroke-width: 1.3;
+}
+
+.eleven-days-root .ed-knob:hover .ed-knob-plate,
+.eleven-days-root .ed-knob.is-picked .ed-knob-plate {
+    stroke: var(--k);
+    stroke-width: 1.2;
+}
+
+/* Year view: the chosen calendar's own holidays stand bold; the other
+   calendars' holidays drop back to a tint. */
+.eleven-days-root .ed-year-cell.has-holiday.is-own,
+.eleven-days-root .ed-year-cell.has-holiday.is-own.is-past {
+    background-color: var(--cal);
+    box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--cal) 55%, var(--text-normal));
+    z-index: 1;
+}
+
+.eleven-days-root .ed-year-cell.has-holiday.is-other,
+.eleven-days-root .ed-year-cell.has-holiday.is-other.is-crowded {
+    background-color: color-mix(in srgb, var(--cell) 26%, var(--background-modifier-border));
+}
+
+.eleven-days-root .ed-year-cell.has-holiday.is-other .ed-year-glyph {
+    opacity: 0.5;
+}
+
+.eleven-days-root .ed-year-cell.is-own.is-today {
+    box-shadow: 0 0 0 2px var(--text-normal);
+}
+
+.eleven-days-root .ed-year-cell.is-own.is-selected {
+    box-shadow: 0 0 0 2px var(--text-normal), 0 0 0 3.5px var(--cal);
+}
+
+/* --- Review pass ----------------------------------------------------------
+   1. The dial's readout and its detail card share one grid cell, so the side
+      column keeps the height of the taller one and a click moves nothing. */
+.eleven-days-root .ed-dial-side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+}
+
+.eleven-days-root .ed-dial-side > .ed-ledger,
+.eleven-days-root .ed-dial-side > .ed-dial-detail {
+    grid-area: 1 / 1;
+}
+
+.eleven-days-root .ed-dial-side.is-detail .ed-ledger {
+    display: grid;
+    visibility: hidden;
+}
+
+.eleven-days-root .ed-dial-side .ed-dial-detail,
+.eleven-days-root.ed-compact .ed-dial-detail {
+    max-height: none;
+    height: 0;
+    min-height: 100%;
+    overflow-y: auto;
+}
+
+.eleven-days-root.ed-compact .ed-dial-side.is-detail .ed-feasts {
+    display: flex;
+    visibility: hidden;
+}
+
+/* 2. The year view's day detail holds one height whatever the day carries. */
+.eleven-days-root.ed-modern .wheel-detail-list {
+    height: 5.4em;
+    max-height: none;
+    overflow-y: auto;
+}
+
+.eleven-days-root .wheel-add-off {
+    margin-top: 6px;
+    font-size: 0.8em;
+    color: var(--text-muted);
+}
+
+/* 3. A compact header drops the holiday badge only when the strip names it. */
+.eleven-days-root.ed-compact:not(.ed-has-strip) .featured-holiday-row {
+    display: flex;
+}
+
+.eleven-days-root.ed-compact:not(.ed-has-strip) .multi-calendar-card.featured-card.has-holiday .greg-default-content {
+    grid-template-areas: "left center right" "holiday holiday holiday";
+    grid-template-rows: auto auto;
+}
+
+/* 4. The year view's way in: a named button on the card, always present. */
+.eleven-days-root.ed-modern .add-holiday-btn.ed-year-btn {
+    width: auto;
+    height: auto;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: 0.72em;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    line-height: 1.5;
+}
+
+/* 5. Bigger targets on a small dial. */
+.eleven-days-root.ed-compact .ed-feast-hit { r: 9px; }
+.eleven-days-root.ed-compact .ed-knob-hit { r: 15px; }
+
+/* 6. Year view: past days fade, own or not. */
+.eleven-days-root .ed-year-cell.has-holiday.is-own.is-past {
+    background-color: color-mix(in srgb, var(--cal) 62%, var(--background-secondary));
+}
+
+.eleven-days-root .ed-year-cell.has-holiday.is-other.is-past {
+    background-color: color-mix(in srgb, var(--cell) 14%, var(--background-modifier-border));
+}
+
+/* 7. Season tints darken on a light vault so they hold against the page. */
+.theme-light .eleven-days-root .ed-knob.is-turn-0 { --k: #3f7d2c; }
+.theme-light .eleven-days-root .ed-knob.is-turn-1 { --k: #a87400; }
+.theme-light .eleven-days-root .ed-knob.is-turn-2 { --k: #b0561a; }
+.theme-light .eleven-days-root .ed-knob.is-turn-3 { --k: #2f6fb0; }
+
+/* Year view rows never scroll sideways: the squares shrink to fit instead. */
+.eleven-days-root .ed-year-grid {
+    grid-template-columns: minmax(3.2em, 5.2em) repeat(var(--cols), minmax(0, 1fr));
+}
+
+/* In a narrow block the Year button shrinks to a grid glyph so the
+   calendar's name keeps its room; the tooltip still names it. */
+@container eleven (max-width: 620px) {
+    .eleven-days-root.ed-modern .add-holiday-btn.ed-year-btn {
+        font-size: 0;
+        padding: 1px 6px;
+    }
+
+    .eleven-days-root.ed-modern .add-holiday-btn.ed-year-btn::before {
+        content: "▦";
+        font-size: 12px;
+        line-height: 1.4;
+    }
+}
+
+/* --- Picked in the A/B round of 2026-12-21 --------------------------------
+   Compact readout in two columns (glyph · day · month); large season icons;
+   the year view outlines the chosen calendar's own holidays. */
+.eleven-days-root.ed-compact .ed-ledger-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(5, auto);
+    grid-auto-flow: column;
+    column-gap: 12px;
+}
+
+.eleven-days-root.ed-compact .ed-ledger-side .ed-row {
+    grid-template-columns: 1.3em auto minmax(0, 1fr);
+    font-size: 0.86em;
+    padding-top: 6px;
+    padding-bottom: 6px;
+}
+
+.eleven-days-root.ed-compact .ed-ledger-side .ed-row-name {
+    display: none;
+}
+
+.eleven-days-root .ed-knob > :not(.ed-knob-line) {
+    transform-box: fill-box;
+    transform-origin: center;
+    transform: scale(1.7);
+}
+
+.eleven-days-root .ed-year-cell.has-holiday.is-own,
+.eleven-days-root .ed-year-cell.has-holiday.is-own.is-past {
+    background-color: color-mix(in srgb, var(--cal) 24%, var(--background-secondary));
+    box-shadow: inset 0 0 0 2px var(--cal);
+}
+
+/* Today and the picked day each get a mark no holiday uses: today a solid
+   ring in the text colour, the picked day a dashed one. Both sit outside
+   the square, so an own-holiday outline still shows inside. */
+.eleven-days-root .ed-year-cell.is-today,
+.eleven-days-root .ed-year-cell.is-own.is-today {
+    outline: 2px solid var(--text-normal);
+    outline-offset: 1px;
+    z-index: 2;
+}
+
+.eleven-days-root .ed-year-cell.is-today:not(.is-own) {
+    box-shadow: none;
+}
+
+.eleven-days-root .ed-year-cell.is-selected:not(.is-today),
+.eleven-days-root .ed-year-cell.is-own.is-selected:not(.is-today) {
+    outline: 1.5px dashed var(--text-normal);
+    outline-offset: 2px;
+    z-index: 2;
+}
+
+.eleven-days-root .ed-year-cell.is-selected:not(.is-own) {
+    box-shadow: none;
+}
+
+.eleven-days-root .ed-year-cell.is-own.is-selected,
+.eleven-days-root .ed-year-cell.is-own.is-today {
+    box-shadow: inset 0 0 0 2px var(--cal);
+}
+
+/* The strip under the calendars. */
+.eleven-days-root > .ed-feasts.is-below {
+    margin: 8px 2px 2px;
+}
+
+/* --- Folded to the date header; one control opens the rest ---------------- */
+.eleven-days-root .ed-fold {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0 0 6px;
+    padding: 5px 10px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 8px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text-muted);
+    font-size: 0.8em;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.eleven-days-root .ed-fold:hover {
+    color: var(--text-normal);
+}
+
+.eleven-days-root.ed-collapsed > :not(.multi-calendar-featured-wrapper):not(.ed-fold) {
+    display: none;
+}
+
+.eleven-days-root.ed-collapsed .ed-fold {
+    margin-bottom: 0;
+}

@@ -1,4 +1,4 @@
-import { MarkdownRenderChild, normalizePath } from "obsidian";
+import { MarkdownRenderChild, normalizePath, Platform } from "obsidian";
 import { moment } from "./moment";
 import buildCalendars from "./engine";
 import type { CalendarData, CalendarEntry, CalendarKey } from "./engine";
@@ -30,10 +30,15 @@ import {
 	daysInMonth,
 	DEFAULT_PERSONAL_EMOJI,
 	pad2,
+	showsHolidays,
+	upcomingHolidays,
 	yearHolidays
 } from "./holidays";
 import type { HolidayHit } from "./holidays";
 import { addHoliday, removeHoliday } from "./settings";
+import { LAYOUTS, LAYOUT_NAMES, renderDial, renderLedger, renderPie } from "./layouts";
+import type { Layout, StageCtx } from "./layouts";
+import { calendarYear } from "./yearmap";
 import type ElevenDaysPlugin from "./main";
 
 interface BlockArgs {
@@ -50,13 +55,27 @@ interface BlockArgs {
 	featured?: CalendarKey;
 	style?: string;
 	color?: string;
+	/** Pins this block to one layout; the layout button hides when set. */
+	layout?: Layout;
+	compact?: boolean;
+	/** Open a panel when the block first draws ("year", "moon", "sky"). */
+	open?: string;
+	/** The calendar the year view starts on. */
+	yearcal?: string;
+	seasons?: "four" | "two" | "off";
+	/** The Today / Next strip and the dial's holiday dots. */
+	feasts?: boolean;
+	feastsAt?: "below" | "above";
+	/** Load as the date header alone, with a control to open the rest. */
+	collapsed?: boolean;
 }
 
 const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Fence body accepts simple "key: value" lines — date, float, nav, weekly,
  * style (spectrum | mono | warm-cool | weekday), color (hex, for mono),
- * moon, sky, weekday, featured (a calendar key). */
+ * moon, sky, weekday, featured (a calendar key), layout, compact, seasons,
+ * feasts, open (year | moon | sky), yearcal (a calendar key). */
 function parseArgs(source: string): BlockArgs {
 	const raw: Record<string, string> = {};
 	for (const line of source.split("\n")) {
@@ -84,6 +103,16 @@ function parseArgs(source: string): BlockArgs {
 		weekday: raw["weekday"] === undefined ? undefined : flag(raw["weekday"], true),
 		emphasis: raw["emphasis"] === "weekday" || raw["emphasis"] === "date" ? raw["emphasis"] : undefined,
 		featured,
+		layout: LAYOUTS.includes(raw["layout"]?.trim().toLowerCase() as Layout)
+			? (raw["layout"].trim().toLowerCase() as Layout)
+			: undefined,
+		seasons: (["four", "two", "off"] as const).find((v) => v === (raw["seasons"] ?? "").trim().toLowerCase()),
+		open: (raw["open"] ?? "").trim().toLowerCase() || undefined,
+		yearcal: (raw["yearcal"] ?? "").trim() || undefined,
+		collapsed: raw["collapsed"] === undefined ? undefined : flag(raw["collapsed"], true),
+		compact: raw["compact"] === undefined ? undefined : flag(raw["compact"], true),
+		feasts: raw["feasts"] === undefined ? undefined : flag(raw["feasts"], true),
+		feastsAt: /^(below|above)$/i.test((raw["feasts"] ?? "").trim()) ? ((raw["feasts"] as string).trim().toLowerCase() as "below" | "above") : undefined,
 		style: raw["style"],
 		color: raw["color"]
 	};
@@ -102,6 +131,17 @@ export class CalendarBlock extends MarkdownRenderChild {
 	private renderedDate = "";
 	/** Day the wheel panel currently details, as "MM-DD". */
 	private wheelSelection: string | null = null;
+	/** The exact day the year view details, as an ISO date. A calendar year
+	 *  can run past 365 days, so month-day alone would not pin one square. */
+	private wheelIso: string | null = null;
+	/** Which calendar's months the year view lays out; null = the featured one. */
+	private wheelCal: CalendarKey | null = null;
+	/** Set by the year view: repaint it on a day and open it, in place. */
+	private firstDrawDone = false;
+	private unfolded = false;
+	private yearJump: ((iso: string) => void) | null = null;
+	/** The day whose calendar year the year view lays out; null = the block's date. */
+	private yearAnchor: string | null = null;
 	/** Panels survive a repaint so a settings tweak does not slam them shut. */
 	private openPanel: "moon" | "sky" | "wheel" | null = null;
 
@@ -162,6 +202,27 @@ export class CalendarBlock extends MarkdownRenderChild {
 		const wrapper = el.createDiv({ cls: ["multi-calendar-main-wrapper", "eleven-days-root"] });
 		if (this.args.float) wrapper.addClass("eleven-days-float");
 
+		// Legacy keeps every class and every node it had in 0.2. The newer
+		// layouts opt in through one extra class, so no legacy rule can leak.
+		const layout: Layout = this.args.layout ?? s.layout ?? "legacy";
+		const modern = layout !== "legacy";
+		if (modern) wrapper.addClasses(["ed-modern", `ed-layout-${layout}`]);
+		const usesCards = layout === "legacy" || layout === "cards";
+		const onPhone = Platform.isPhone;
+		const compact = modern && (this.args.compact ?? (s.compact || (onPhone && s.phone !== "same")));
+		const folds = this.args.collapsed ?? (onPhone && s.phone === "collapsed");
+		if (compact) wrapper.addClass("ed-compact");
+		if (!this.firstDrawDone) {
+			this.firstDrawDone = true;
+			const want = this.args.open === "year" ? "wheel" : this.args.open;
+			if (want === "wheel" || want === "moon" || want === "sky") this.openPanel = want;
+			const cal = ALL_CALENDARS.find((k) => k.toLowerCase() === (this.args.yearcal ?? "").toLowerCase());
+			if (cal) this.wheelCal = cal;
+		}
+		const feastsOn = this.args.feasts ?? s.feastStripEnabled;
+		this.yearJump = null;
+		if (modern && feastsOn && s.holidaysEnabled !== false) wrapper.addClass("ed-has-strip");
+
 		// Color style: fence args override settings; weekday keys off the shown date.
 		const VALID_STYLES: ColorStyle[] = ["spectrum", "mono", "warm-cool", "weekday"];
 		const style: ColorStyle = VALID_STYLES.includes(this.args.style as ColorStyle)
@@ -179,7 +240,19 @@ export class CalendarBlock extends MarkdownRenderChild {
 
 		let data: CalendarData | null = null;
 		try {
-			data = buildCalendars(dateStr, s.holidays);
+			// The engine folds personal labels into the Gregorian card, so the
+			// personal switch acts by withholding the map; each calendar's own
+			// switch then blanks that calendar's holiday on this fresh copy.
+			const personalOn = showsHolidays(s, "personal");
+			data = buildCalendars(dateStr, personalOn ? s.holidays : {});
+			const hasPersonalToday = personalOn && (s.holidays[dateStr.slice(5)]?.length ?? 0) > 0;
+			for (const key of ALL_CALENDARS) {
+				const entry = data[key];
+				if (!entry || showsHolidays(s, key)) continue;
+				// The engine merges Gregorian and personal labels into one
+				// string; keep only the personal ones.
+				entry.holiday = key === "gregorian" && hasPersonalToday ? s.holidays[dateStr.slice(5)].join(" · ") : "";
+			}
 		} catch (e) {
 			console.error("Eleven Days: engine failed", e);
 		}
@@ -230,7 +303,36 @@ export class CalendarBlock extends MarkdownRenderChild {
 		}
 
 		const featuredWrapper = wrapper.createDiv({ cls: "multi-calendar-featured-wrapper" });
-		const subgrid = wrapper.createDiv({ cls: "multi-calendar-subgrid" });
+		if (folds) {
+			// Header only until asked. The choice lasts for this block's life,
+			// so a repaint (a new day, a setting) does not snap it shut again.
+			const fold = wrapper.createEl("button", { cls: "ed-fold" });
+			const sync = () => {
+				wrapper.toggleClass("ed-collapsed", !this.unfolded);
+				fold.setText(this.unfolded ? "Hide the calendars" : "Show the calendars");
+				fold.setAttribute("aria-expanded", String(this.unfolded));
+			};
+			sync();
+			fold.addEventListener("click", (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				this.unfolded = !this.unfolded;
+				sync();
+			});
+		}
+		const feastStrip = modern && feastsOn ? wrapper.createDiv({ cls: "ed-feasts" }) : null;
+		if (feastStrip && (this.args.feastsAt ?? s.feastStripPosition ?? "below") === "below") {
+			// Everything else in the block draws synchronously after this line;
+			// once it has, seat the strip last — unless a compact dial already
+			// took it into its side column.
+			feastStrip.addClass("is-below");
+			queueMicrotask(() => {
+				if (feastStrip.parentElement === wrapper) wrapper.appendChild(feastStrip);
+			});
+		}
+		const subgrid = wrapper.createDiv({
+			cls: usesCards ? "multi-calendar-subgrid" : ["ed-stage", `ed-stage-${layout}`]
+		});
 
 		// --- Featured card ----------------------------------------------------
 		const leadKey = this.featuredKey();
@@ -256,16 +358,40 @@ export class CalendarBlock extends MarkdownRenderChild {
 		left.createSpan({ cls: "featured-system-name", text: `${EMOJIS[leadKey] ?? "📅"} ${lead.name}` });
 		const addBtn = left.createEl("button", { cls: "add-holiday-btn", text: "+" });
 		addBtn.title = "Holidays across the year — and add your own";
-		addBtn.setAttribute("aria-label", "Open the Wheel of the Year");
+		addBtn.setAttribute("aria-label", modern ? "Open the year view" : "Open the Wheel of the Year");
+		if (modern) {
+			addBtn.setText("Year");
+			addBtn.addClass("ed-year-btn");
+			addBtn.title = "Year view — the whole year in any of the eleven calendars, with holidays and your own events";
+		}
+		if (modern && !this.args.layout) {
+			const swapBtn = left.createEl("button", { cls: "ed-layout-btn", text: "◔" });
+			swapBtn.title = `Layout: ${LAYOUT_NAMES[layout]} — click for the next one`;
+			swapBtn.setAttribute("aria-label", "Switch to the next layout");
+			swapBtn.addEventListener("click", (e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				this.plugin.cycleLayout(true);
+			});
+		}
 
 		// The sky rides under the calendar's own name: moon first, then the
 		// signs. It sat on the right through 0.2.0's first pass and crowded the
 		// year and week into a three-deep stack.
+		let moonHub: StageCtx["moon"] = null;
 		if (moonOn || skyOn) {
 			const shelf = left.createDiv({ cls: "featured-shelf" });
 			if (moonOn) {
 				const info = moonInfo(my, mo, md);
-				if (info) this.renderMoon(featuredWrapper, shelf, info);
+				if (info) {
+					this.renderMoon(featuredWrapper, shelf, info);
+					moonHub = {
+						emoji: info.phase.emoji,
+						pct: Math.round(info.phase.illumination * 100),
+						name: info.phase.name,
+						open: () => shelf.querySelector<HTMLElement>(".featured-moon-btn")?.click()
+					};
+				}
 			}
 			if (skyOn) {
 				const sky = skyInfo(my, mo, md);
@@ -337,7 +463,14 @@ export class CalendarBlock extends MarkdownRenderChild {
 		}
 
 		// --- Wheel of the Year ------------------------------------------------
-		this.renderWheel(featuredWrapper, addBtn, my, `${pad2(mo)}-${pad2(md)}`, accents.featured);
+		if (modern) {
+			this.renderYearPanel(featuredWrapper, addBtn, dateStr, leadKey, (key) =>
+				key === "gregorian" ? accents.featured : accentByKey[key] ?? accents.featured,
+				data
+			);
+		} else {
+			this.renderWheel(featuredWrapper, addBtn, my, `${pad2(mo)}-${pad2(md)}`, accents.featured);
+		}
 
 		// --- Swappable info panel (mythos of a clicked system) ---------------
 		// Visibility swaps ride entirely on the .showing-info class; the accent
@@ -379,6 +512,46 @@ export class CalendarBlock extends MarkdownRenderChild {
 			}
 		});
 
+		// One click rule for every layout: a system's mythos swaps into the
+		// featured card, and a second click on the same system swaps it back.
+		const pick = (key: CalendarKey, el: HTMLElement) => {
+			const wasActive = activeKey === key;
+			wrapper.querySelectorAll(".active-card-info").forEach((c) => c.removeClass("active-card-info"));
+			if (wasActive) {
+				restoreGregorian();
+			} else {
+				showInfo(key);
+				activeKey = key;
+				el.addClass("active-card-info");
+			}
+		};
+
+		if (feastStrip) this.renderFeasts(feastStrip, dateStr, addBtn);
+
+		if (!usesCards) {
+			const ctx: StageCtx = {
+				host: subgrid,
+				data,
+				leadKey,
+				dateStr,
+				accent: (key) => (key === "gregorian" ? accents.featured : accentByKey[key] ?? accents.featured),
+				pick,
+				holidaysFor: (year) => yearHolidays(year, s),
+				moon: moonHub,
+				feastDots: feastsOn,
+				seasons: this.args.seasons ?? s.seasons ?? "four",
+				// A compact dial tucks the strip beside itself to save a row.
+				sideExtra: compact && layout === "dial" ? feastStrip : null,
+				openWheel: (iso) => {
+					this.jumpToYearDay(iso);
+				}
+			};
+			if (layout === "ledger") renderLedger(ctx);
+			else if (layout === "dial") renderDial(ctx);
+			else renderPie(ctx);
+			return;
+		}
+
 		// --- Subgrid: every system except the one leading ---------------------
 		for (const key of ALL_CALENDARS) {
 			if (key === leadKey) continue;
@@ -409,16 +582,71 @@ export class CalendarBlock extends MarkdownRenderChild {
 
 			card.addEventListener("click", (e) => {
 				e.stopPropagation();
-				const wasActive = activeKey === key;
-				wrapper.querySelectorAll(".multi-calendar-card").forEach((c) => c.removeClass("active-card-info"));
-				if (wasActive) {
-					restoreGregorian();
-				} else {
-					showInfo(key);
-					activeKey = key;
-					card.addClass("active-card-info");
-				}
+				pick(key, card);
 			});
+		}
+	}
+
+	/** Today's feasts spelled out in full, then the next few with a day count.
+	 * A click on an upcoming one opens the Wheel of the Year on that day. */
+	/** Show one day in the year view. The newer layouts open the panel that
+	 * already stands in the block, so nothing rebuilds under the cursor. */
+	private jumpToYearDay(iso: string): void {
+		this.wheelIso = iso;
+		this.wheelSelection = iso.slice(5);
+		if (this.yearJump) {
+			this.yearJump(iso);
+			return;
+		}
+		this.openPanel = "wheel";
+		this.render();
+	}
+
+	private renderFeasts(host: HTMLElement, dateStr: string, yearBtn: HTMLElement): void {
+		const s = this.plugin.settings;
+		const today = yearHolidays(Number(dateStr.slice(0, 4)), s).get(dateStr.slice(5)) ?? [];
+		const next = upcomingHolidays(dateStr, s, 3);
+		const strip = host.createDiv({ cls: "ed-feast-rows" });
+
+		// A named way into the year view; the "+" on the card says too little.
+		void yearBtn;
+		if (!today.length && !next.length) {
+			host.detach();
+			return;
+		}
+
+		if (today.length) {
+			const row = strip.createDiv({ cls: ["ed-feast-row", "is-today"] });
+			row.createSpan({ cls: "ed-feast-kicker", text: "Today" });
+			const items = row.createDiv({ cls: "ed-feast-items" });
+			for (const hit of today) {
+				const item = items.createSpan({ cls: "ed-feast-item" });
+				item.createSpan({ cls: "ed-feast-emoji", text: hit.emoji });
+				item.createSpan({ cls: "ed-feast-label", text: hit.label });
+				item.title = `${hit.sourceName} — ${hit.label}`;
+			}
+		}
+
+		if (next.length) {
+			const row = strip.createDiv({ cls: ["ed-feast-row", "is-next"] });
+			row.createSpan({ cls: "ed-feast-kicker", text: "Next" });
+			const items = row.createDiv({ cls: "ed-feast-items" });
+			for (const day of next) {
+				const [mm, dd] = day.mmdd.split("-").map(Number);
+				const lead = day.hits[0];
+				const more = day.hits.length - 1;
+				const item = items.createEl("button", { cls: "ed-feast-item" });
+				item.createSpan({ cls: "ed-feast-when", text: day.inDays === 1 ? "tomorrow" : `in ${day.inDays} days` });
+				item.createSpan({ cls: "ed-feast-emoji", text: lead.emoji });
+				item.createSpan({ cls: "ed-feast-label", text: lead.label });
+				if (more > 0) item.createSpan({ cls: "ed-feast-more", text: `+${more}` });
+				item.title = `${MONTH_ABBR[mm - 1]} ${dd} — ${day.hits.map((h) => `${h.label} (${h.sourceName})`).join(" · ")}`;
+				item.addEventListener("click", (e) => {
+					e.preventDefault();
+					e.stopPropagation();
+					this.jumpToYearDay(`${day.year}-${day.mmdd}`);
+				});
+			}
 		}
 	}
 
@@ -462,6 +690,7 @@ export class CalendarBlock extends MarkdownRenderChild {
 		btn.title = `${label} — click for the whole sky`;
 
 		const panel = featuredWrapper.createDiv({ cls: "featured-sky-panel" });
+		this.applyPanelColor(panel, "sky");
 
 		// The rare-event flag: one glyph for the rarest event, the rest named in
 		// the tooltip and spelled out in the panel's notable strip.
@@ -541,6 +770,7 @@ export class CalendarBlock extends MarkdownRenderChild {
 		btn.title = `${phase.name} · ${pct}% lit — click for the cycle`;
 
 		const panel = featuredWrapper.createDiv({ cls: "featured-moon-panel" });
+		this.applyPanelColor(panel, "moon");
 
 		// Left: the current phase at a glance.
 		const now = panel.createDiv({ cls: "moon-panel-now" });
@@ -600,6 +830,7 @@ export class CalendarBlock extends MarkdownRenderChild {
 		accent: string
 	): void {
 		const panel = featuredWrapper.createDiv({ cls: "featured-wheel-panel" });
+		this.applyPanelColor(panel, "wheel");
 		const holidays = yearHolidays(year, this.plugin.settings);
 
 		const head = panel.createDiv({ cls: "wheel-head" });
@@ -689,7 +920,8 @@ export class CalendarBlock extends MarkdownRenderChild {
 		detail: HTMLElement,
 		mmdd: string,
 		year: number,
-		holidays: Map<string, HolidayHit[]>
+		holidays: Map<string, HolidayHit[]>,
+		native?: string
 	): void {
 		detail.empty();
 		const [mm, dd] = mmdd.split("-").map(Number);
@@ -697,6 +929,7 @@ export class CalendarBlock extends MarkdownRenderChild {
 
 		const head = detail.createDiv({ cls: "wheel-detail-head" });
 		head.createSpan({ cls: "wheel-detail-date", text: `${MONTH_ABBR[mm - 1]} ${dd}` });
+		if (native) head.createSpan({ cls: "wheel-detail-native", text: native });
 		head.createSpan({
 			cls: "wheel-detail-count",
 			text: hits.length ? `${hits.length} event${hits.length === 1 ? "" : "s"}` : "nothing marked"
@@ -722,6 +955,14 @@ export class CalendarBlock extends MarkdownRenderChild {
 					})();
 				});
 			}
+		}
+
+		if (!showsHolidays(this.plugin.settings, "personal")) {
+			detail.createDiv({
+				cls: "wheel-add-off",
+				text: "Your own events stay hidden for now. Turn them on under Holidays in the plugin settings to add one."
+			});
+			return;
 		}
 
 		// Add row — the panel opens with this focused.
@@ -769,6 +1010,166 @@ export class CalendarBlock extends MarkdownRenderChild {
 	}
 
 	/* ======================================================================
+	   Year view (newer layouts)
+	   ====================================================================== */
+
+	/** Paint a pop-out panel in the colour the user picked for it, if any. */
+	private applyPanelColor(panel: HTMLElement, kind: "moon" | "sky" | "wheel"): void {
+		const color = this.plugin.settings.panelColors?.[kind];
+		if (color && /^#[0-9a-fA-F]{6}$/.test(color)) panel.setCssProps({ "--ed-panel-bg": color });
+	}
+
+	/** The year as ANY of the eleven calendars cuts it: one row per month of
+	 * the chosen system, one square per day. Five seasons of 73 for the
+	 * Discordian year, eighteen months of 20 for the Haab', and so on — the
+	 * legacy wheel only ever knew the Gregorian twelve. Every square still
+	 * stands for one real day, so holidays and personal events land where
+	 * they fall whichever system draws the rows. */
+	private renderYearPanel(
+		featuredWrapper: HTMLElement,
+		btn: HTMLElement,
+		dateStr: string,
+		leadKey: CalendarKey,
+		accentOf: (key: CalendarKey) => string,
+		data: CalendarData
+	): void {
+		const panel = featuredWrapper.createDiv({ cls: ["featured-wheel-panel", "ed-year-panel"] });
+		this.applyPanelColor(panel, "wheel");
+		const s = this.plugin.settings;
+		const shortDate = (iso: string): string => {
+			const [y, m, d] = iso.split("-").map(Number);
+			return `${MONTH_ABBR[m - 1]} ${d}, ${y}`;
+		};
+
+		const paint = () => {
+			panel.empty();
+			const key = this.wheelCal && ALL_CALENDARS.includes(this.wheelCal) ? this.wheelCal : leadKey;
+			const cy = calendarYear(this.yearAnchor ?? dateStr, key);
+			panel.setCssProps({ "--cal": accentOf(key) });
+
+			const head = panel.createDiv({ cls: "ed-year-head" });
+			head.createDiv({ cls: "ed-year-title", text: "Year view" });
+			const sub = head.createDiv({ cls: "ed-year-sub" });
+
+			const tabs = panel.createDiv({ cls: "ed-year-tabs" });
+			for (const k of ALL_CALENDARS) {
+				const tab = tabs.createEl("button", { cls: "ed-year-tab" });
+				tab.createSpan({ cls: "ed-year-tab-glyph", text: EMOJIS[k] ?? "📅" });
+				tab.createSpan({ cls: "ed-year-tab-name", text: data[k]?.name ?? k });
+				tab.setCssProps({ "--tab": accentOf(k) });
+				if (k === key) tab.addClass("is-active");
+				tab.addEventListener("click", (e) => {
+					e.preventDefault();
+					e.stopPropagation();
+					this.wheelCal = k;
+					paint();
+				});
+			}
+
+			if (!cy) {
+				panel.createDiv({ cls: "ed-year-sub", text: "This calendar's year could not be laid out for this date." });
+				return;
+			}
+
+			const dayCount = cy.months.reduce((n, m) => n + m.days.length, 0);
+			sub.setText(
+				`${key === "mayan" ? "Haab' year" : cy.yearLabel} · ${shortDate(cy.first)} – ${shortDate(cy.last)} · ${dayCount} days`
+			);
+
+			const scroller = panel.createDiv({ cls: "ed-year-scroll" });
+			const grid = scroller.createDiv({ cls: "ed-year-grid" });
+			// A 73-day season makes squares too small to hit; fold long months
+			// onto three lines, the label on the first.
+			const cols = cy.width > 40 ? Math.ceil(cy.width / 3) : cy.width;
+			grid.setCssProps({ "--cols": String(cols) });
+			const detail = panel.createDiv({ cls: "wheel-detail" });
+
+			const cells = new Map<string, HTMLElement>();
+			const native = new Map<string, string>();
+
+			const select = (iso: string) => {
+				this.wheelIso = iso;
+				this.wheelSelection = iso.slice(5);
+				for (const [k, el] of cells) el.toggleClass("is-selected", k === iso);
+				const year = Number(iso.slice(0, 4));
+				this.renderWheelDetail(detail, iso.slice(5), year, yearHolidays(year, s), native.get(iso));
+			};
+
+			for (const month of cy.months) {
+				const label = grid.createDiv({ cls: "ed-year-label", text: month.label });
+				label.title = `${month.label} — ${shortDate(month.days[0].iso)} to ${shortDate(month.days[month.days.length - 1].iso)}`;
+				const lines = Math.max(1, Math.ceil(month.days.length / cols));
+				for (let i = 0; i < lines * cols; i++) {
+					if (i > 0 && i % cols === 0) grid.createDiv({ cls: "ed-year-label" });
+					const day = month.days[i];
+					if (!day) {
+						grid.createDiv({ cls: ["ed-year-cell", "is-void"] });
+						continue;
+					}
+					const cell = grid.createDiv({ cls: "ed-year-cell" });
+					cell.setAttribute("role", "button");
+					cell.tabIndex = 0;
+					const nativeText = key === "gregorian" ? "" : `${day.date} ${month.label}`;
+					native.set(day.iso, nativeText);
+					const hits = yearHolidays(Number(day.iso.slice(0, 4)), s).get(day.iso.slice(5)) ?? [];
+					let tip = key === "gregorian" ? shortDate(day.iso) : `${nativeText} · ${shortDate(day.iso)}`;
+					if (hits.length) {
+						cell.addClass("has-holiday");
+						// The chosen calendar's own days lead and stand bold;
+						// everyone else's drop back to a tint.
+						// Personal events live on Gregorian month-days, so they count
+						// as "own" on the Gregorian tab only.
+						const own = hits.find((h) => h.source === key || (key === "gregorian" && h.source === "personal"));
+						cell.addClass(own ? "is-own" : "is-other");
+						const lead = own ?? hits[0];
+						cell.setCssProps({
+							"--cell": lead.source === "personal" ? accentOf("gregorian") : accentOf(lead.source)
+						});
+						if (hits.length > 1) cell.addClass("is-crowded");
+						if (cols <= 40) {
+							const { glyphs, overflow } = cellGlyphs(hits);
+							cell.createSpan({ cls: "ed-year-glyph", text: overflow ? "…" : glyphs[0] });
+						}
+						tip += ` — ${hits.map((h) => h.label).join(" · ")}`;
+					}
+					cell.title = tip;
+					if (day.iso === dateStr) cell.addClass("is-today");
+					else if (day.iso < dateStr) cell.addClass("is-past");
+					cells.set(day.iso, cell);
+					cell.addEventListener("click", (e) => {
+						e.preventDefault();
+						e.stopPropagation();
+						select(day.iso);
+					});
+					cell.addEventListener("keydown", (e: KeyboardEvent) => {
+						if (e.key === "Enter" || e.key === " ") {
+							e.preventDefault();
+							select(day.iso);
+						}
+					});
+				}
+			}
+
+			// Keep the reader's day if this calendar's year holds it; else the
+			// same month-day; else today, which every calendar's year contains.
+			const wanted =
+				(this.wheelIso && cells.has(this.wheelIso) && this.wheelIso) ||
+				(this.wheelSelection && [...cells.keys()].find((iso) => iso.slice(5) === this.wheelSelection)) ||
+				dateStr;
+			select(cells.has(wanted) ? wanted : [...cells.keys()][0]);
+		};
+
+		paint();
+		this.wirePanel(btn, panel, "wheel");
+		this.yearJump = (iso) => {
+			this.yearAnchor = iso;
+			paint();
+			if (!panel.hasClass("is-open")) btn.click();
+			panel.scrollIntoView({ block: "nearest" });
+		};
+	}
+
+	/* ======================================================================
 	   Shared panel plumbing
 	   ====================================================================== */
 
@@ -780,6 +1181,8 @@ export class CalendarBlock extends MarkdownRenderChild {
 		kind: "moon" | "sky" | "wheel",
 		onOpen?: () => void
 	): void {
+		panel.addClass("ed-panel");
+		btn.addClass("ed-panel-btn");
 		const close = () => {
 			panel.removeClass("is-open");
 			btn.removeClass("is-active");
@@ -787,8 +1190,8 @@ export class CalendarBlock extends MarkdownRenderChild {
 		};
 		const open = () => {
 			// One at a time: another panel's markup lives in the same wrapper.
-			this.containerEl.querySelectorAll(".is-open").forEach((p) => p.removeClass("is-open"));
-			this.containerEl.querySelectorAll(".is-active").forEach((p) => p.removeClass("is-active"));
+			this.containerEl.querySelectorAll(".ed-panel.is-open").forEach((p) => p.removeClass("is-open"));
+			this.containerEl.querySelectorAll(".ed-panel-btn.is-active").forEach((p) => p.removeClass("is-active"));
 			panel.addClass("is-open");
 			btn.addClass("is-active");
 			this.openPanel = kind;
@@ -811,7 +1214,10 @@ export class CalendarBlock extends MarkdownRenderChild {
 		this.registerDomEvent(activeDocument, "mousedown", (ev: MouseEvent) => {
 			if (!panel.hasClass("is-open")) return;
 			const t = ev.target as Node;
-			if (!panel.contains(t) && !btn.contains(t)) close();
+			if (panel.contains(t) || btn.contains(t)) return;
+			// Controls that drive this panel from elsewhere in the block.
+			if (t instanceof Element && t.closest(".ed-year-open, .ed-detail-action, .ed-feast-item")) return;
+			close();
 		});
 		this.registerDomEvent(activeDocument, "keydown", (ev: KeyboardEvent) => {
 			if (ev.key === "Escape" && panel.hasClass("is-open")) close();
