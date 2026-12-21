@@ -18,6 +18,8 @@
  * "MM-DD|label", which no calendar math ever sees. */
 
 import { sweepYear } from "./yearmap";
+import { traditionalFeasts } from "./feasts";
+import { CALENDAR_INFO } from "./calendars";
 import type { CalendarKey } from "./engine";
 import { EMOJIS } from "./calendars";
 import type { ElevenDaysSettings } from "./settings";
@@ -34,6 +36,9 @@ export interface HolidayHit {
 	sourceName: string;
 	label: string;
 	emoji: string;
+	/** "traditional" for an observance from the researched table; absent for
+	 *  the engine's original list and for personal events. */
+	origin?: "traditional";
 }
 
 /** Whether holidays from one source show at all. The master switch outranks
@@ -42,6 +47,14 @@ export function showsHolidays(settings: ElevenDaysSettings, source: HolidaySourc
 	if (settings.holidaysEnabled === false) return false;
 	if (source === "personal") return settings.personalHolidaysEnabled !== false;
 	return settings.holidayCalendars?.[source] !== false;
+}
+
+/** Whether the chosen holiday set includes this one: the engine's original
+ * list, the researched traditional observances, or both. */
+export function showsOrigin(settings: ElevenDaysSettings, hit: { origin?: "traditional" }): boolean {
+	const set = settings.holidaySet ?? "all";
+	if (set === "all") return true;
+	return set === "traditional" ? hit.origin === "traditional" : hit.origin !== "traditional";
 }
 
 /** Stable key for the emoji side-map. Labels are unique per date by
@@ -95,6 +108,22 @@ export function builtInHolidays(year: number): Map<string, HolidayHit[]> {
 		}
 	}
 
+	// The researched observances join the same map, tagged so a setting can
+	// tell the two lists apart.
+	for (const [mmdd, feasts] of traditionalFeasts(year)) {
+		const hits = out.get(mmdd) ?? [];
+		for (const f of feasts) {
+			hits.push({
+				source: f.cal,
+				sourceName: rows.find((r) => r?.[f.cal])?.[f.cal]?.name ?? CALENDAR_INFO[f.cal]?.longName ?? f.cal,
+				label: f.label,
+				emoji: EMOJIS[f.cal] ?? "📅",
+				origin: "traditional"
+			});
+		}
+		out.set(mmdd, hits);
+	}
+
 	// One year of cards is ~50 entries; a handful of years costs nothing. Keep
 	// the map small anyway so a note that scrubs through decades cannot grow it
 	// without bound.
@@ -142,7 +171,7 @@ function mergeYearHolidays(
 	const merged = new Map<string, HolidayHit[]>();
 	if (settings.holidaysEnabled === false) return merged;
 	for (const [mmdd, hits] of builtIn) {
-		const shown = hits.filter((h) => showsHolidays(settings, h.source));
+		const shown = hits.filter((h) => showsHolidays(settings, h.source) && showsOrigin(settings, h));
 		if (shown.length) merged.set(mmdd, shown);
 	}
 	if (!showsHolidays(settings, "personal")) return merged;
@@ -203,7 +232,11 @@ export function upcomingHolidays(
 		const dt = new Date(t0 + i * 86400000);
 		const year = dt.getUTCFullYear();
 		const mmdd = `${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
-		const fresh = (yearHolidays(year, settings).get(mmdd) ?? []).filter((h) => !seen.has(h.label));
+		// A festival that runs several days counts once: its later days
+		// ("· day 3 of 8") would otherwise fill the whole list.
+		const fresh = (yearHolidays(year, settings).get(mmdd) ?? []).filter(
+			(h) => !seen.has(h.label) && !/ · day (?:[2-9]|\d\d) of \d+$/.test(h.label)
+		);
 		if (!fresh.length) continue;
 		for (const h of fresh) seen.add(h.label);
 		out.push({ inDays: i, year, mmdd, hits: fresh });

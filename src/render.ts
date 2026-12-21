@@ -253,6 +253,22 @@ export class CalendarBlock extends MarkdownRenderChild {
 				// string; keep only the personal ones.
 				entry.holiday = key === "gregorian" && hasPersonalToday ? s.holidays[dateStr.slice(5)].join(" · ") : "";
 			}
+			// The engine prints only its original list. Fold today's entries
+			// from the chosen holiday set into each calendar's own line, so a
+			// card names Hanukkah on Hanukkah.
+			const todays = yearHolidays(Number(dateStr.slice(0, 4)), s).get(dateStr.slice(5)) ?? [];
+			for (const key of ALL_CALENDARS) {
+				const entry = data[key];
+				if (!entry || !showsHolidays(s, key)) continue;
+				const personal = key === "gregorian" && hasPersonalToday ? s.holidays[dateStr.slice(5)] : [];
+				const own = todays.filter((h) => h.source === key).map((h) => h.label);
+				if (s.holidaySet === "all" || s.holidaySet === undefined) {
+					const extra = todays.filter((h) => h.source === key && h.origin === "traditional").map((h) => h.label);
+					if (extra.length) entry.holiday = [entry.holiday, ...extra].filter(Boolean).join(" · ");
+				} else {
+					entry.holiday = [...personal, ...own].join(" · ");
+				}
+			}
 		} catch (e) {
 			console.error("Eleven Days: engine failed", e);
 		}

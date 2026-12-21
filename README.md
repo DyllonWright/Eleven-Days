@@ -191,6 +191,33 @@ The **zodiac chip** opens the full sky panel: the Sun and Moon's tropical zodiac
 
 Planet and node positions come from Meeus lunar theory and JPL's approximate Keplerian elements, accurate to roughly ten arcminutes between 1800 and 2050; outside that range the panel falls back to the Sun and Moon alone. Turn any of it off in settings (or per-block with `moon: false` / `sky: false`); planets and lunar points toggle independently.
 
+## Holidays
+
+The plugin carries two lists, shown together by default:
+
+- **Traditional observances**, new in 0.3: the feasts each calendar's own tradition keeps, each keyed to that calendar's own month and day. About 110 a year across nine calendars.
+- **The original list**: the playful one the plugin has always carried, mostly after Robert Anton Wilson.
+
+| Calendar | Traditional observances |
+|---|---|
+| Gregorian | Solstices and equinoxes, the four cross-quarter days, Easter and the feasts that move with it, Orthodox Pascha, and the fixed feasts from New Year's Day to All Souls'. |
+| Hebrew | Rosh Hashanah, Yom Kippur, Sukkot, Hanukkah, Tu BiShvat, Purim, Pesach, Lag BaOmer, Shavuot, Tisha B'Av, and more. |
+| Islamic | Islamic New Year, Ashura, Mawlid, Isra and Mi'raj, Ramadan, Laylat al-Qadr, Eid al-Fitr, the Day of Arafah, Eid al-Adha, and more. |
+| Chinese | Spring Festival, Lantern Festival, Qingming, Dragon Boat, Qixi, Ghost Festival, Mid-Autumn, Double Ninth, Dongzhi, Laba, New Year's Eve. |
+| Mayan | The Haab' New Year and the five nameless days of Wayeb'. |
+| French Republican | The national festivals of the Directory, from the Fête de la Fondation de la République to the Fête des Vieillards. |
+| 'Pataphysical | The highest-ranked feasts of the Collège's perpetual calendar. |
+| Thelemic | The Equinox of the Gods, the Three Days of the Writing of the Book of the Law, the First Night of the Prophet and His Bride, Crowleymas, Crowley's Greater Feast. |
+| Illuminati | Maybe Day. |
+
+Three limits worth knowing:
+
+- Islamic dates follow the plugin's arithmetic calendar. A calendar kept by moon sighting can land a day to either side.
+- Jewish and Islamic days begin at sunset; the plugin marks the daytime date.
+- Observances that move by rules the table cannot state simply (Yom HaShoah, Al-Quds Day) stay out, as does anything the research could not verify. The Discordian list already matched its tradition, and the Poundian calendar awaits a decision on its month names.
+
+Choose the list under **Settings → Holidays → Holiday set**, or switch any calendar's holidays off there.
+
 ## Year view
 
 In the newer layouts the **Year** button opens the whole year as a grid, one square per day. A row of tabs redraws the grid in any of the eleven calendars' own months: twelve Gregorian months, five Discordian seasons of 73 days, eighteen Mayan months of 20, thirteen Hebrew months in a leap year.
@@ -275,6 +302,7 @@ Every switch takes effect at once, and none of them deletes anything: turning ho
 
 | Setting | What it does |
 |---|---|
+| Holiday set | Both lists, traditional observances only, or the original list only. |
 | Show holidays | The master switch. Off hides every holiday everywhere; your own events stay saved. |
 | Holiday strip and dots | The Today / Next lines and the dots on the dial. Off clears them from the face; holidays still appear in the year view (`feasts: false` per block). |
 | Holiday strip position | Below the calendars or above them (`feasts: below` / `feasts: above` per block). |

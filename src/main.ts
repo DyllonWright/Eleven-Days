@@ -103,6 +103,7 @@ export default class ElevenDaysPlugin extends Plugin {
 		if (!this.settings.holidayEmoji) this.settings.holidayEmoji = {};
 		if (!this.settings.holidayCalendars) this.settings.holidayCalendars = {};
 		if (typeof this.settings.compact !== "boolean") this.settings.compact = false;
+		if (!["all", "traditional", "original"].includes(this.settings.holidaySet)) this.settings.holidaySet = "all";
 		if (!["same", "compact", "collapsed"].includes(this.settings.phone)) this.settings.phone = "compact";
 		this.settings.panelColors = Object.assign({ moon: "", sky: "", wheel: "" }, this.settings.panelColors ?? {});
 		if (!LAYOUTS.includes(this.settings.layout)) this.settings.layout = "legacy";

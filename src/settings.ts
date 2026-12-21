@@ -52,6 +52,9 @@ export interface ElevenDaysSettings {
 	/** Master switch: off hides every holiday everywhere. Nothing gets deleted;
 	 *  personal events stay stored and return when it flips back on. */
 	holidaysEnabled: boolean;
+	/** Which built-in holidays show: the original list that shipped with the
+	 *  plugin, the traditional observances each calendar keeps, or both. */
+	holidaySet: "all" | "traditional" | "original";
 	/** Show the user's own events (when the master switch allows). */
 	personalHolidaysEnabled: boolean;
 	/** Knobs on the dial at the equinoxes and solstices. "two" keeps the
@@ -103,6 +106,7 @@ export const DEFAULT_SETTINGS: ElevenDaysSettings = {
 	holidays: {},
 	holidayEmoji: {},
 	holidaysEnabled: true,
+	holidaySet: "all",
 	personalHolidaysEnabled: true,
 	holidayCalendars: {},
 	panelColors: { moon: "", sky: "", wheel: "" },
@@ -599,6 +603,19 @@ export class ElevenDaysSettingTab extends PluginSettingTab {
 			}));
 
 		if (s.holidaysEnabled) {
+			new Setting(containerEl)
+				.setName("Holiday set")
+				.setDesc("Traditional observances come from each calendar's own tradition (Hanukkah, Eid al-Fitr, the Lantern Festival, the solstices). The original list is the playful one the plugin has always carried.")
+				.addDropdown((d) => d
+					.addOption("all", "Both")
+					.addOption("traditional", "Traditional observances only")
+					.addOption("original", "Original list only")
+					.setValue(s.holidaySet)
+					.onChange(async (v) => {
+						s.holidaySet = v === "traditional" || v === "original" ? v : "all";
+						await repaint();
+					}));
+
 			new Setting(containerEl)
 				.setName("Holiday strip and dots")
 				.setDesc("The Today / Next lines under the date, and the dots on the dial. Off clears them away; holidays still appear in the year view. Per block with `feasts: false`.")
